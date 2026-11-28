@@ -564,4 +564,24 @@ if SERVER then
     end
 end
 
+if SERVER then
+    local RavenTables = {
+        "player_plratings_ca", -- these should not be hardcoded, maybe theres a sql function to do player_plratings* ? 
+        "player_plratings_ctf",
+        "player_plratings_hardpoint",
+        "player_plratings_koth",
+        "weapon_deaths",
+        "weapon_kills",
+        "match_data",
+        "player_glickos",
+        "player_info",
+    }
+
+    function util.ClearCustomSQL()
+        for _, tablename in ipairs(RavenTables) do
+            sql.QueryTyped("DELETE FROM " .. tablename)
+        end
+    end
+end
+
 print("rv_util loaded :)")

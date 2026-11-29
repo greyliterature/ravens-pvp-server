@@ -59,6 +59,11 @@ if SERVER then
         MapVote.SendVoteStatus()
     end
 
+    function MapVote.CancelVote() -- alias for stopmapvote ulx command
+        local CancelledEarly = "" -- PrintMessage doesn't do anything with empty strings, so this is safe
+        MapVote.FinishVote(CancelledEarly)
+    end
+
     --timer.Simple(0, function() MapVote.StartVote() end)
     function MapVote.SetAutoRTVTimer(time)
         time = time or MapVote.AutoRTVTime
@@ -132,27 +137,29 @@ if SERVER then
     end
 
     util.AddNetworkString("MapVote_VoteEnded")
-    function MapVote.EndVoteEarly()
+    function MapVote.FinishVote(CanceledMessage)
+        if not MapVote.IsInProgress then -- does this check even matter 
+            return
+        end
+
         MapVote.IsInProgress = false
-        net.Start("MapVote_VoteEnded")
-        net.Broadcast()
-        timer.Remove("MapVote_VoteFinishTimer")
-    end
-
-    function MapVote.CancelVote() -- https://github.com/greyliterature/map_vote/blob/3e18c15656596f705442bc47dc6283f0027ac770/lua/mapvote/server/modules/map_vote.lua#L107-L119
-        if not MapVote.IsInProgress then return end
-        MapVote.EndVoteEarly()
-        PrintMessage(HUD_PRINTTALK, "Map vote finished because " .. table.Count(MapVote.PlayerSkipVotes) .. " players voted to cancel")
-        MapVote.ResetVotes()
-    end
-
-    function MapVote.FinishVote()
         local PlayableMaps = MapVote.GetMapList()
         local FallbackMap = PlayableMaps[math.random(1, #PlayableMaps)]
         local WinningMaps = MapVote.GetWinningMap() -- its a table, since there can be ties
         local RandomWinningMap = (WinningMaps and WinningMaps[math.random(1, #WinningMaps)]) or nil
         print("MapVote: " .. ((RandomWinningMap == nil and "Falling back ") or "Changing ") .. "map to " .. (RandomWinningMap or FallbackMap))
+        net.Start("MapVote_VoteEnded")
+        net.WriteBool(CanceledMessage ~= nil)
+        --net.WriteString(RandomWinningMap or FallbackMap or "") -- this isnt necessary
+        net.Broadcast()
+        timer.Remove("MapVote_VoteFinishTimer")
+        if CanceledMessage then --
+            PrintMessage(HUD_PRINTTALK, CanceledMessage)
+            return
+        end
+
         --RunConsoleCommand("changelevel" .. RandomWinningMap)
+        MapVote.ResetVotes()
     end
 
     MapVote._maps = nil
@@ -278,7 +285,7 @@ if SERVER then
         MapVote.PlayerSkipVotes[ply] = (MapVote.PlayerSkipVotes[ply] == nil and true) or nil -- toggle their cancel
         print("MapVote: " .. ply:Nick() .. ((MapVote.PlayerSkipVotes[ply] == nil and " un") or " ") .. "voted to cancel the vote")
         if table.Count(MapVote.PlayerSkipVotes) > MapVote.VoteCancelRatio * player.GetCount() then --
-            MapVote.CancelVote()
+            MapVote.FinishVote("Map vote finished because " .. table.Count(MapVote.PlayerSkipVotes) .. " players voted to cancel")
         end
 
         net.Start("MapVote_VoteToCancel_Announcement")
@@ -330,19 +337,21 @@ elseif CLIENT then
         MapVote.CategoryVotes = {}
         MapVote.MapDict = {}
         print("HI!!!")
-        MapVote.StartVote(EndDate)
+        MapVote.OpenMenu(EndDate)
+        hook.Run("MapVote_VoteStarted")
     end)
 
     net.Receive("MapVote_SendMapList", function(_, _)
-        print("HII!!")
         local maps = net.ReadTable() -- make this not bad later
-        print("got maps: ")
+        print("MapVote: got maps")
+        --PrintTable(maps)
         MapVote.maps = maps
     end)
 
     net.Receive("MapVote_VoteEnded", function(_, _)
-        MapVote.CancelVote()
-        return
+        local CancelledEarly = net.ReadBool()
+        --local WinningMap = net.ReadString() -- this isnt necessary, there is already the MapVoteWinnersTable which tracks winners, so winning map can be inferred from that
+        MapVote.FinishVote(CancelledEarly)
     end)
 
     net.Receive("MapVote_VoteToCancel_Announcement", function(_, _)
@@ -368,17 +377,21 @@ elseif CLIENT then
             tbl[ply] = nil
         end
 
+        print(ply, RemoveVote, MapName, panelobject)
         MapVote.PlayerVotes[MapName][ply] = (RemoveVote == false and true) or nil
+        ----
         local MapTableIndex = nil
         for i, tbl in ipairs(MapVoteWinnersTable) do
-            if tbl["MapName"] == Mapname then
+            if tbl["MapName"] == MapName then
                 MapTableIndex = i
                 break
             end
         end
 
         MapTableIndex = MapTableIndex or table.insert(MapVoteWinnersTable, {})
-        MapVoteWinnersTable[MapTableIndex]["Count"] = (MapVoteWinnersTable[MapTableIndex]["Count"] or 0) + 1
+        PrintTable(MapVoteWinnersTable)
+        print("Hi")
+        MapVoteWinnersTable[MapTableIndex]["Count"] = table.Count(MapVote.PlayerVotes[MapName])
         MapVoteWinnersTable[MapTableIndex]["MapName"] = MapName
         table.sort(MapVoteWinnersTable, function(a, b)
             --
@@ -440,16 +453,12 @@ elseif CLIENT then
     --[[-------------------------------------------------------
         FRAME STUFF
     ---------------------------------------------------------]]
-    function MapVote.FinishVote(mapIndex)
-        if not IsValid(MapVote.Panel) then return end
-        MapVote.Panel:SetMinimized(false)
-        MapVote.Panel:SetVisible(true)
-        --MapVote.Panel.voteArea:Flash( mapIndex )
-    end
-
-    function MapVote.CancelVote()
+    hook.Run("MapVote_Started")
+    function MapVote.FinishVote(CancelledEarly)
         if IsValid(MapVote.Panel) then MapVote.Panel:Remove() end
-        hook.Run("MapVote_VoteCancelled")
+        local WinningMap = nil -- make a loop or function or something to get this, probably look at MapVoteWinnersTable[1]
+        --MapVote.Panel.voteArea:Flash( WinningMap  )
+        hook.Run("MapVote_VoteFinished", CancelledEarly)
     end
 
     MapVote.Categories = {
@@ -476,32 +485,47 @@ elseif CLIENT then
     }
 
     local MyFavoritesDict = {}
-    local function UpdateFavorites()
+    local function ReadFavorites()
+        --[[
+        -- this doesnt seem necessary
+        if table.Count(MyFavoritesDict) > 0 then -- then we've already read the file, so we dont have to read it again
+            local MyFavorites = {}
+            for mapname, _ in pairs(MyFavoritesDict) do
+            end
+            return
+        end
+        --]]
         if file.Exists("ravens/mapvote/mapfavorites.txt", "DATA") then
             local MyFavorites = {}
             MyFavoritesDict = {}
             for _, line in ipairs(string.Explode("\n", file.Read("ravens/mapvote/mapfavorites.txt", "DATA"))) do
                 if line == "" then continue end
+                if MyFavoritesDict[line] then -- no repeat favorites, fixes dictionary assumptions being wrong sometimes if
+                    -- player has multiple favorites of the same map
+                    continue
+                end
+
                 print(line, "hey")
                 MyFavorites[#MyFavorites + 1] = line
                 MyFavoritesDict[line] = true
             end
 
-            if #MyFavorites > 0 then
-                local MapFavoritesTable = MapVote.Categories[1]
-                MapFavoritesTable["Maps"] = {} -- clear it beforehand incase this was started after multiple mapvotes
-                MapFavoritesTable["Maps"] = MyFavorites
-            end
+            MapVote.Categories[1]["Maps"] = MyFavorites
         else
             file.CreateDir("ravens/mapvote")
             file.Write("ravens/mapvote/mapfavorites.txt", "")
         end
     end
 
-    local function RemoveOrAddMapToFavorites(RemoveFromFavorites)
-        if RemoveFromFavorites == true then
-        else
+    ReadFavorites()
+    local function UpdateFavorites()
+        local NewFileContent = ""
+        for mapname, _ in pairs(MyFavoritesDict) do
+            NewFileContent = NewFileContent .. mapname .. "\n"
         end
+
+        print(NewFileContent, "waaaaaaaaaaaaaaaaaaa\n\n\n")
+        file.Write("ravens/mapvote/mapfavorites.txt", NewFileContent)
     end
 
     function MapVote.VoteToCancel()
@@ -644,9 +668,9 @@ elseif CLIENT then
     local IconSize = ScrH() * 0.15
     local RowGap = ScrH() * 0.005
     local HeaderSize = ScrH() * 0.05
-    function MapVote.StartVote(EndTime)
+    function MapVote.OpenMenu(EndTime)
         print("OPEN")
-        UpdateFavorites()
+        ReadFavorites()
         MapVote.EndTime = EndTime -- is this necessary?
         if IsValid(MapVote.Panel) then MapVote.Panel:Remove() end
         local ScreenPanel = vgui.Create("DFrame") -- this is needed to make the search bar editable, sigh
@@ -705,7 +729,6 @@ elseif CLIENT then
             if #MapVoteWinnersTable == 0 then return end
             local WinnerConcat = ""
             local MAXWINNERS = 3
-            PrintTable(MapVoteWinnersTable)
             for i, tbl in ipairs(MapVoteWinnersTable) do
                 if i > MAXWINNERS then break end
                 local MapName = tbl["MapName"]
@@ -759,6 +782,7 @@ elseif CLIENT then
         end
 
         MapVote.DropDowns = {}
+        local VoteIcons = {}
         local function MakeDropdowns()
             for k, dropdown in pairs(MapVote.DropDowns) do
                 dropdown:Remove()
@@ -779,7 +803,6 @@ elseif CLIENT then
                 DropDown:SetBackgroundColor(color_cod_lighter_black)
                 if Title == "My Favorites" then -- favorites may have invalid map, so check for them
                     local MapDict = MapVote.GetMapDict()
-                    PrintTable(MapDict)
                     for j = #Maps, 1, -1 do
                         local map = Maps[j]
                         print(map .. tostring(MapDict[map]))
@@ -823,6 +846,7 @@ elseif CLIENT then
                         end
                     end
 
+                    if Title == "My Favorites" then Maps = tbl["Maps"] end
                     for mapindex, mapname in ipairs(Maps) do
                         print(mapname, "HAAHAH")
                         local SpacerPanel = vgui.Create("DPanel", row)
@@ -837,6 +861,7 @@ elseif CLIENT then
                         local VoteIcon = vgui.Create("SVoteIcon", Grid) -- requires parent only because of autorefresh being annoying
                         VoteIcon:SetMap(mapname)
                         VoteIcon:GetThumbnail()
+                        VoteIcons[#VoteIcons + 1] = VoteIcon
                         if MapVote.PlayerVotes[mapname] then --
                             local votertbl = KeyDictToArray(MapVote.PlayerVotes[mapname])
                             timer.Simple(0, function()
@@ -846,18 +871,22 @@ elseif CLIENT then
                         end
 
                         local CurrentlyInFavoritesCategory = Title == "My Favorites"
-                        local AlreadyFavorited = CurrentlyInFavoritesCategory or MyFavoritesDict[MapName]
+                        local AlreadyFavorited = CurrentlyInFavoritesCategory or MyFavoritesDict[mapname]
+                        local NewHeartImage = (not AlreadyFavorited and "icon16/heart_add.png") or "icon16/heart_delete.png"
+                        timer.Simple(0, function()
+                            if not IsValid(VoteIcon.Heart) then return end
+                            -- there has to be a better way to do this
+                            -- the heart is made in FirstThink, not on init, so this has to be delayed
+                            VoteIcon.Heart:SetImage(NewHeartImage)
+                        end)
+
                         function VoteIcon.OnHeartPress()
                             local MapName = VoteIcon:GetMapName()
                             print("Hyey")
                             if AlreadyFavorited == true then -- removing from favorites
-                                local FileContent = file.Read("ravens/mapvote/mapfavorites.txt", "DATA")
-                                FileContent = string.Replace(FileContent, MapName, "") -- this will make the file have gaps probably, but that's ok
-                                file.Write("ravens/mapvote/mapfavorites.txt", FileContent)
-                                VoteIcon.Heart:SetImage("icon16/heart_add.png")
-                                print("Removed " .. MapName .. " from favorites")
+                                MyFavoritesDict[MapName] = nil
                                 UpdateFavorites()
-                                DropDown:SetMaps(tbl["Maps"]) -- the favorites table was updated
+                                print("Removed " .. MapName .. " from favorites")
                                 if CurrentlyInFavoritesCategory then --
                                     local PanelIndex = 2
                                     for j, itemtbl in ipairs(Grid.Items) do
@@ -871,24 +900,38 @@ elseif CLIENT then
                                     local LastSpacerPanel = Grid.Items[PanelIndex + 1][1]
                                     Grid:RemoveItem(VoteIcon)
                                     Grid:RemoveItem(LastSpacerPanel)
-                                    print(LastSpacerPanel, "DDDDDDDDDDDDDD\n\n\n\n")
                                 end
                             else -- adding to favorites
-                                file.Append("ravens/mapvote/mapfavorites.txt", "\n" .. MapName)
-                                print("Added " .. MapName .. " to favorites")
+                                MyFavoritesDict[MapName] = true
                                 UpdateFavorites()
-                                DropDown:SetMaps(tbl["Maps"]) -- the favorites table was updated
-                                VoteIcon.Heart:SetImage("icon16/heart_delete.png")
+                                print("Added " .. MapName .. " to favorites")
+                            end
+
+                            ----
+                            MapVote.Categories[1]["Maps"] = KeyDictToArray(MyFavoritesDict)
+                            ----
+                            AlreadyFavorited = CurrentlyInFavoritesCategory or MyFavoritesDict[mapname]
+                            NewHeartImage = (not AlreadyFavorited and "icon16/heart_add.png") or "icon16/heart_delete.png"
+                            for _, icon in ipairs(VoteIcons) do
+                                if not IsValid(icon) then -- is this possible?
+                                    continue
+                                end
+
+                                if icon:GetMapName() == MapName then icon.Heart:SetImage(NewHeartImage) end
                             end
 
                             local FavoritesDropDown = MapVote.DropDowns["My Favorites"]
                             if not IsValid(FavoritesDropDown) then return end
                             local FavoriteMaps = MapVote.Categories[1]["Maps"]
                             -- updating the favorites grid live is too annoying to handle
+                            FavoritesDropDown:SetMaps(FavoriteMaps) -- the favorites table was updated
                             local NewRowCount = CalculateRowCount(IconSize + RowGap, FavoritesDropDown:GetWide(), #FavoriteMaps)
                             local NewExpandedSize = NewRowCount * IconSize + (NewRowCount - 1) * RowGap + RowGap
-                            FavoritesDropDown:SetExpandedSize(NewExpandedSize)
+                            FavoritesDropDown:SetExpandedSize(NewExpandedSize + FavoritesDropDown:GetMinimizedSize())
+                            PrintTable(FavoriteMaps)
+                            print("HEEEEEEEEEEEEEEEEEEEEEEEEE")
                             FavoritesDropDown.CanExpand = #FavoriteMaps > 0
+                            if FavoritesDropDown.CanExpand == false then FavoritesDropDown:Minimize() end
                         end
 
                         function VoteIcon.DoClick(_)
@@ -896,7 +939,7 @@ elseif CLIENT then
                             MapVote.Net.changeVote(mapIndex)
                         end
 
-                        if not self.maps[mapname] then return end
+                        if not self.maps[mapname] then continue end
                         self.maps[mapname].panel = VoteIcon
                         --VoteIcon:DownloadMap()
                         VoteIcon:SetSize(IconSize, IconSize)
@@ -1070,13 +1113,12 @@ elseif CLIENT then
             SearchBar.Paint = oldPaint -- make it visible after its setposed, makes it so the timer isnt so noticable
         end)
 
-        hook.Run("MapVote_VoteStarted")
         hook.Run("MapVote_VotePanelOpened")
     end
 
     hook.Add("PlayerButtonDown", "OpenMapVoteMenu", function(_, button)
         if button ~= KEY_F3 then return end
-        MapVote.StartVote(EndDate)
+        MapVote.OpenMenu(EndDate)
     end)
 end
 

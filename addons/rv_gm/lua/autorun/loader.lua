@@ -99,6 +99,7 @@ end
 local GamemodeVars = include("customgamemodes/gamemodevars.lua")
 rv_gm = rv_gm or {}
 rv_gm.CurrentGamemode = "FFA" -- this file shouldnt be included anywhere, so it should be fine to do this on every single run
+local VotedForModes = {}
 AddCSLuaFile("customgamemodes/gamemodevars.lua")
 if SERVER then
     util.AddNetworkString("SendNewGamemode")
@@ -107,6 +108,7 @@ if SERVER then
             ply.VotedForMode = nil
         end
 
+        VotedForModes = {}
         NewGamemode = string.lower(NewGamemode)
         local InitPath = "customgamemodes/server/" .. NewGamemode .. "/" .. "!" .. NewGamemode .. "_init.lua"
         local CanSetGamemode, err = CanPlayGamemode(NewGamemode)
@@ -153,7 +155,6 @@ local function IsValidGamemode(GamemodeName)
     return ValidGamemode
 end
 
-local VotedForModes = {}
 local VoteRatio = 0.75
 local function CeilInt(x) -- math.ceil does not round up for integers
     return math.floor(x) + 1
@@ -195,9 +196,10 @@ hook.Add("PlayerSay", "VotemodeCommands", function(sender, text, teamChat)
             return
         end
 
-        if sender.VotedForMode and VotedForModes[VotedForMode] then --
-            if sender.VotedForMode == VotedForModes[VotedForMode] then return end
-            VotedForModes[VotedForMode] = VotedForModes[sender.VotedForMode] - 1
+        local OldVotedForMode = sender.VotedForMode
+        if OldVotedForMode == VotedForMode then return end
+        if OldVotedForMode and VotedForModes[OldVotedForMode] then --
+            VotedForModes[OldVotedForMode] = VotedForModes[OldVotedForMode] - 1
         end
 
         sender.VotedForMode = VotedForMode

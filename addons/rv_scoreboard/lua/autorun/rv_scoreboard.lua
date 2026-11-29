@@ -567,8 +567,9 @@ if CLIENT then
                     --if not IsValid(ply) then return end
                     --surface.SetDrawColor(Color(255, 255, 0, 255))
                     --surface.DrawRect(0, 0, w, h)
-                    draw.DrawText(PlayerName, "ScoreboardDefaultScaled", 0, (h - NickH) / 2, ply:Alive() == false and color_darkblue or (ply == LocalPlayer() and color_lightblue) or color_blue, TEXT_ALIGN_LEFT)
-                    if ply:Alive() == false then -- strikethrough for dead players 
+                    local PlayerAlive = IsValid(ply) and ply:Alive()
+                    draw.DrawText(PlayerName, "ScoreboardDefaultScaled", 0, (h - NickH) / 2, PlayerAlive and color_darkblue or (ply == LocalPlayer() and color_lightblue) or color_blue, TEXT_ALIGN_LEFT)
+                    if PlayerAlive == false then -- strikethrough for dead players 
                         surface.SetDrawColor(color_peach)
                         for i = 1, 2 do
                             surface.DrawLine(0 + SpacerW, NickH * 0.5 + i, NickW + SpacerW, NickH * 0.5 + i)

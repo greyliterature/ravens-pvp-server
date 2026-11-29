@@ -568,7 +568,7 @@ if CLIENT then
                     --surface.SetDrawColor(Color(255, 255, 0, 255))
                     --surface.DrawRect(0, 0, w, h)
                     local PlayerAlive = IsValid(ply) and ply:Alive()
-                    draw.DrawText(PlayerName, "ScoreboardDefaultScaled", 0, (h - NickH) / 2, PlayerAlive and color_darkblue or (ply == LocalPlayer() and color_lightblue) or color_blue, TEXT_ALIGN_LEFT)
+                    draw.DrawText(PlayerName, "ScoreboardDefaultScaled", 0, (h - NickH) / 2, (ply == LocalPlayer() and color_lightblue) or (PlayerAlive == false and color_darkblue) or color_blue, TEXT_ALIGN_LEFT)
                     if PlayerAlive == false then -- strikethrough for dead players 
                         surface.SetDrawColor(color_peach)
                         for i = 1, 2 do

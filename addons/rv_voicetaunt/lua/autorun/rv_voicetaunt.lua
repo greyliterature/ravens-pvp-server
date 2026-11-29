@@ -8,27 +8,26 @@ if SERVER then
         if not ply:Alive() then return end
         VoiceLinePlayers[ply] = CurTime()
         local RequestedSound = net.ReadString()
-        if ply.LastSound then
-            ply:StopSound(ply.LastSound)
+        local SoundDur = SoundDuration(RequestedSound)
+        if SoundDur == 0 then return end
+        if ply.LastSound then 
+            ply:StopSound(ply.LastSound) 
             ply.LastSound = nil
         end
 
-        timer.Remove("SoundStopper" .. ply:Nick())
         ply:EmitSound(RequestedSound, 75, 100, 1, CHAN_AUTO)
-        timer.Create("SoundStopper" .. ply:Nick(), SoundDuration(RequestedSound), 1, function()
+        timer.Create("SoundStopper" .. ply:Nick(), SoundDur, 1, function()
             if ply.LastSound then --
                 ply:StopSound(ply.LastSound)
                 ply.LastSound = nil
             end
         end)
-
         ply.LastSound = RequestedSound
     end)
 
     hook.Add("PlayerDeath", "StopSoundsOnDeath", function(victim, inflictor, attacker)
-        if victim.LastSound then
+        if victim.LastSound then --
             victim:StopSound(victim.LastSound)
-            return
         end
     end)
 elseif CLIENT then

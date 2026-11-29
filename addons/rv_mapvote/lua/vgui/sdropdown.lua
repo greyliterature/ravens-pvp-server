@@ -164,12 +164,12 @@ function PANEL:Think()
         end
     end
 
-    if self.CanExpand == false then
-        self.Expanding = false
-        return
-    end
-
     if self.Expanding == true then
+        if self.CanExpand == false then
+            self.Expanding = false
+            return
+        end
+
         if self.Drop:GetTall() >= self.ExpandedSize - ExponentialOffset then
             self.Expanding = false
             self:FullyExpandedHook() -- a hook

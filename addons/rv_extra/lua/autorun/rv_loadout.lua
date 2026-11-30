@@ -139,9 +139,14 @@ elseif SERVER then
     hook.Add("PlayerSetModel", "GiveCustomLoadout", function(ply, _)
         ply:StripWeapons()
         local Loadout = hook.Run("GetCustomLoadout", ply) or PlayerLoadouts[ply] or DefaultLoadout
-        for weapon, _ in pairs(Loadout) do
+        for weapon, ammocount in pairs(Loadout) do
             if IsClassBlacklisted(ply, weapon) then continue end
-            if list.GetEntry("Weapon", weapon) then ply:Give(weapon) end
+            if list.GetEntry("Weapon", weapon) then
+                local newweap = ply:Give(weapon)
+                if IsValid(newweap) and isnumber(ammocount) then --
+                    ply:SetAmmo(ammocount, newweap:GetPrimaryAmmoType())
+                end
+            end
         end
     end)
 

@@ -39,9 +39,9 @@ hook.Add("player_activate", "SpawnMessage", function(data)
         end
     end
 
-    MsgC(JoinColor, "Player " .. Nick .. " has spawned " .. "( " .. steamid32 .. " )\n")
+    MsgC(JoinColor, "Player " .. Nick .. " has spawned " .. "( " .. SteamID32 .. " )\n")
     if CLIENT then
-        chat.AddText(JoinColor, "Player " .. Nick .. " has spawned " .. "( " .. steamid32 .. " )")
+        chat.AddText(JoinColor, "Player " .. Nick .. " has spawned " .. "( " .. SteamID32 .. " )")
         ----
         if GetConVar("rv_joinleave_joinsound_enable"):GetBool() == true then --
             surface.PlaySound(GetConVar("rv_joinsound"):GetString())

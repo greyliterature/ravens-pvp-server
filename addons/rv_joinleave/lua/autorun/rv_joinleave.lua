@@ -12,8 +12,8 @@ if CLIENT then
 end
 
 local UserIDToData = {}
-gameevent.Listen("player_connect")
-hook.Add("player_connect", "ConnectMessage", function(data)
+gameevent.Listen("player_connect_client")
+hook.Add("player_connect_client", "ConnectMessage", function(data)
     MsgC(JoinColor, "Player " .. data.name .. " has joined the game " .. "( " .. data.networkid .. " )\n")
     if CLIENT then --
         UserIDToData[data.userid] = UserIDToData[data.userid] or {}
@@ -31,6 +31,7 @@ hook.Add("player_activate", "SpawnMessage", function(data)
 
     local DataTable = (CLIENT and UserIDToData[data.userid]) or nil
     local Nick = (CLIENT and DataTable and DataTable["Nick"]) or Player(data.userid):Nick()
+
     local SteamID32 = (CLIENT and DataTable and DataTable["SteamID32"]) or Player(data.userid):SteamID()
     if GetConVar("rv_joinleave_use_steam_nicknames"):GetBool() == true then
         local FriendNickname = steamworks.GetPlayerName(util.SteamIDTo64(SteamID32))

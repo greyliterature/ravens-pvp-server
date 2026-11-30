@@ -18,10 +18,7 @@ local Queries = {
             },
             ["loser_SteamID64"] = "UInt64",
             ["map"] = "String",
-            ["mapwsid"] = {
-                "UInt", -- not sure how large wsids are
-                14
-            },
+            ["mapwsid"] = "String",
             ["match_id"] = {
                 "UInt", --
                 10

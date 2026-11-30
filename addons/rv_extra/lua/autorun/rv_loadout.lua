@@ -138,7 +138,7 @@ elseif SERVER then
     -- setmodel is good enough, i have other playerloadout hooks that are too important to remove
     hook.Add("PlayerSetModel", "GiveCustomLoadout", function(ply, _)
         ply:StripWeapons()
-        local Loadout = PlayerLoadouts[ply] or DefaultLoadout
+        local Loadout = hook.Run("GetCustomLoadout", ply) or PlayerLoadouts[ply] or DefaultLoadout
         for weapon, _ in pairs(Loadout) do
             if IsClassBlacklisted(ply, weapon) then continue end
             if list.GetEntry("Weapon", weapon) then ply:Give(weapon) end

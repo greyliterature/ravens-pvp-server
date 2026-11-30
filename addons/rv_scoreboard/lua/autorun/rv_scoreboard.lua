@@ -527,7 +527,7 @@ if CLIENT then
                 function PlayerAvatar.PaintOver(self, w, h)
                     local Handicap = ply:GetNW3Var("Handicap", 0)
                     if Handicap == 0 or Handicap == 100 then return end
-                    draw.SimpleText("50", "BudgetLabel", w * 0.5, h * 0.5, color_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+                    draw.SimpleText(Handicap, "BudgetLabel", w * 0.5, h * 0.5, color_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
                 end
 
                 function PlayerAvatar.Think(self, w, h)

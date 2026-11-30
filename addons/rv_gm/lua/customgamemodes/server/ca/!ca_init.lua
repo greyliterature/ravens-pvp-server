@@ -32,6 +32,18 @@ rv_gm.SetUpTeams({
 })
 
 RunConsoleCommand("unblacklistclass", "weapon_frag")
+local Loadout = {
+    ["weapon_357"] = 9999,
+    ["weapon_ar2"] = 9999,
+    ["weapon_crossbow"] = 9999,
+    ["weapon_crowbar"] = 9999,
+    ["weapon_frag"] = 3,
+    ["weapon_pistol"] = 9999,
+    ["weapon_shotgun"] = 9999,
+    ["weapon_smg1"] = 9999,
+}
+
+rv_gm.SetLoadout(Loadout)
 AddGamemodeHook("PlayerSetModel", "ClanArenaSetArmor", function(ply)
     ply:SetArmor(100)
     ply:SetMaxArmor(100)

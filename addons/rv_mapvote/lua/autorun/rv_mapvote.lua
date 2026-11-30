@@ -469,7 +469,6 @@ elseif CLIENT then
         if IsValid(MapVote.Panel) then MapVote.Panel:Remove() end
         local WinningMap = nil -- make a loop or function or something to assume this, probably look at MapVoteWinnersTable[1]
         --MapVote.Panel.voteArea:Flash( WinningMap  )
-        MapVoteWinnersTable = {}
         hook.Run("MapVote_VoteFinished", CancelledEarly)
     end
 
@@ -712,7 +711,8 @@ elseif CLIENT then
         local OuterPanel = vgui.Create("DPanel", ScreenPanel)
         -- always make outer panel hold 6 icons + 2 rowgaps to account for horiz sgrid padding 
         -- and 2 headers
-        OuterPanel:SetSize(IconSize * 6 + RowGap * 5 + RowGap * 2, ScrH() * 0.5 + HeaderSize * 2)
+        local WinnersHeaderSize = HeaderSize * 0.5
+        OuterPanel:SetSize(IconSize * 6 + RowGap * 5 + RowGap * 2, ScrH() * 0.5 + HeaderSize * 2 + WinnersHeaderSize)
         OuterPanel:Center()
         if debugvgui == true then --
             OuterPanel:SetPos(math.random(0, ScrW()), math.random(0, ScrH()))
@@ -734,7 +734,7 @@ elseif CLIENT then
 
         local WinnersHeader = vgui.Create("DPanel", OuterPanel)
         WinnersHeader:Dock(TOP)
-        WinnersHeader:SetTall(HeaderSize * 0.5)
+        WinnersHeader:SetTall(WinnersHeaderSize)
         function WinnersHeader.Paint(_, w, h)
             surface.SetDrawColor(color_cod_black)
             surface.DrawRect(0, 0, w, h)

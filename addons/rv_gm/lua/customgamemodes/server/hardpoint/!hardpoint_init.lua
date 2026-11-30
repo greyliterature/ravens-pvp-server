@@ -215,14 +215,9 @@ CreateHardPoint = function(pos)
             end
 
             local PlayersOnHill = HardPoint.Players
-            local bestteamindex, bestscore, _, secondbestscore = rv_gm.GetHighestTeamOnHill(HardPoint)
-            if bestscore == secondbestscore and bestscore ~= 0 then -- equal players on both teams, no reward
-                return
-            end
-
             for ply, _ in pairs(PlayersOnHill) do
                 local PlayerTeam = ply:Team()
-                if PlayerTeam == bestteamindex then rv_gm.AddTeamScore(PlayerTeam, HardPointScoreReward) end
+                rv_gm.AddTeamScore(PlayerTeam, HardPointScoreReward)
             end
         end)
     end)
@@ -255,7 +250,6 @@ AddGamemodeHook("rv_gm.GamemodeDataLoaded", "SetSpawns", function(gamemodetbl)
         end
 
         CreateHardPoint(random_hardpointpos)
-        rv_gm.SendNotif(nil, {""}, {CurTime() + 2}, "Hardpoint moved", true)
     end)
 end)
 

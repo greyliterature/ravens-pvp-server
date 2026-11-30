@@ -157,7 +157,13 @@ if SERVER then
                 end
 
                 --if querycode == "MAPS_PLAYED" then print(responsetype, responsename) end
-                net["Write" .. responsetype](resulttbl[responsename], UIntBitCount)
+                local Value = resulttbl[responsename]
+                if Value == nil then
+                    if responsetype == "UInt" then
+                        Value = -99999
+                    end
+                end 
+                net["Write" .. responsetype](Value, UIntBitCount)
             end
         end
 

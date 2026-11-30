@@ -521,18 +521,15 @@ if CLIENT then
                 end
 
                 local PlayerAvatar = vgui.Create("AvatarImage", PlayerCard)
-               
                 PlayerAvatar:Dock(LEFT)
                 PlayerAvatar:SetSize(PlayerCard:GetTall(), PlayerCard:GetTall())
                 PlayerAvatar:SetPlayer(ply, 184)
-
-                
                 function PlayerAvatar.PaintOver(self, w, h)
                     local Handicap = ply:GetNW3Var("Handicap", 0)
                     if Handicap == 0 or Handicap == 100 then return end
                     draw.SimpleText("50", "BudgetLabel", w * 0.5, h * 0.5, color_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
                 end
-                
+
                 function PlayerAvatar.Think(self, w, h)
                     if self:IsHovered() then
                         self:SetCursor("hand")

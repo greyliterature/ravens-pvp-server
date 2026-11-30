@@ -1,6 +1,6 @@
 local JoinColor = Color(161, 255, 161, 255)
 if CLIENT then
-    CreateClientConVar("rv_joinleave_use_steam_nicknames", 0, true, false, "Whether or not to use steam nicknames for friends' joins.", 0, 1)
+    CreateClientConVar("rv_joinleave_use_steam_nicknames", 1, true, false, "Whether or not to use steam nicknames for friends' joins.", 0, 1)
     CreateClientConVar("rv_joinleave_joinsound_enable", 0, true, false, "Whether or not to play a sound when someone spawns into the server.", 0, 1)
     CreateClientConVar("rv_joinleave_joinsound_flash", 0, true, false, "Whether or not to flash the Gmod icon when someone spawns into the server.", 0, 1)
     CreateClientConVar("rv_joinleave_joinsound", "garrysmod/balloon_pop_cute.wav", true, false, "The sound to play when someone spawns.")
@@ -30,9 +30,18 @@ hook.Add("player_activate", "SpawnMessage", function(data)
     end
 
     local DataTable = (CLIENT and UserIDToData[data.userid]) or nil
-    MsgC(JoinColor, "Player " .. ((SERVER and Player(data.userid):Nick()) or DataTable["Nick"]) .. " has spawned " .. "( " .. ((SERVER and Player(data.userid):SteamID()) or DataTable["SteamID32"]) .. " )\n")
+    local Nick = (SERVER and Player(data.userid):Nick()) or DataTable["Nick"]
+    local SteamID32 = (SERVER and Player(data.userid):SteamID()) or DataTable["SteamID32"]
+    if GetConVar("rv_joinleave_use_steam_nicknames"):GetBool() == true then
+        local FriendNickname = steamworks.GetPlayerName(util.SteamIDTo64(SteamID32))
+        if FriendNickname ~= "[unknown]" then --
+            Nick = FriendNickname .. "*"
+        end
+    end
+
+    MsgC(JoinColor, "Player " .. Nick .. " has spawned " .. "( " .. steamid32 .. " )\n")
     if CLIENT then
-        chat.AddText(JoinColor, "Player " .. DataTable["Nick"] .. " has spawned " .. "( " .. DataTable["SteamID32"] .. " )")
+        chat.AddText(JoinColor, "Player " .. Nick .. " has spawned " .. "( " .. steamid32 .. " )")
         ----
         if GetConVar("rv_joinleave_joinsound_enable"):GetBool() == true then --
             surface.PlaySound(GetConVar("rv_joinsound"):GetString())

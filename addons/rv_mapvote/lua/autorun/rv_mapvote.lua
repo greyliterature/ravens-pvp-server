@@ -330,12 +330,14 @@ elseif CLIENT then
         MapVote[subbed] = tonumber(VarNewValue) -- should tonumber this with an if statement probably
     end)
 
+    local MapVoteWinnersTable = {}
     local EndDate = 0
     net.Receive("MapVote_VoteStarted", function(_, _)
         EndDate = net.ReadFloat()
         MapVote.PlayerVotes = {}
         MapVote.CategoryVotes = {}
         MapVote.MapDict = {}
+        MapVoteWinnersTable = {}
         print("HI!!!")
         MapVote.OpenMenu(EndDate)
         hook.Run("MapVote_VoteStarted")
@@ -370,7 +372,6 @@ elseif CLIENT then
     MapVote.PlayerVotes = {}
     local KeyDictToArray = nil
     --local MapToPanels = {}
-    local MapVoteWinnersTable = {}
     hook.Add("MapVote_PlayerVotedForMap", "TrackVoterTable", function(ply, RemoveVote, MapName, panelobject)
         MapVote.PlayerVotes[MapName] = MapVote.PlayerVotes[MapVote] or {}
         for map, tbl in pairs(MapVote.PlayerVotes) do -- clear the player's other votes, inefficient maybe, but works
@@ -380,6 +381,7 @@ elseif CLIENT then
         print(ply, RemoveVote, MapName, panelobject)
         MapVote.PlayerVotes[MapName][ply] = (RemoveVote == false and true) or nil
         ----
+        --[[
         local MapTableIndex = nil
         for i, tbl in ipairs(MapVoteWinnersTable) do
             if tbl["MapName"] == MapName then
@@ -388,11 +390,20 @@ elseif CLIENT then
             end
         end
 
+        
         MapTableIndex = MapTableIndex or table.insert(MapVoteWinnersTable, {})
-        PrintTable(MapVoteWinnersTable)
-        print("Hi")
         MapVoteWinnersTable[MapTableIndex]["Count"] = table.Count(MapVote.PlayerVotes[MapName])
         MapVoteWinnersTable[MapTableIndex]["MapName"] = MapName
+        --]]
+        MapVoteWinnersTable = {}
+        for mapname, tbl in pairs(MapVote.PlayerVotes) do
+            local Count = table.Count(tbl)
+            if Count == 0 then continue end
+            local NewIndex = table.insert(MapVoteWinnersTable, {})
+            MapVoteWinnersTable[NewIndex]["Count"] = Count
+            MapVoteWinnersTable[NewIndex]["MapName"] = mapname
+        end
+
         table.sort(MapVoteWinnersTable, function(a, b)
             --
             return a.Count > b.Count
@@ -456,8 +467,9 @@ elseif CLIENT then
     hook.Run("MapVote_Started")
     function MapVote.FinishVote(CancelledEarly)
         if IsValid(MapVote.Panel) then MapVote.Panel:Remove() end
-        local WinningMap = nil -- make a loop or function or something to get this, probably look at MapVoteWinnersTable[1]
+        local WinningMap = nil -- make a loop or function or something to assume this, probably look at MapVoteWinnersTable[1]
         --MapVote.Panel.voteArea:Flash( WinningMap  )
+        MapVoteWinnersTable = {}
         hook.Run("MapVote_VoteFinished", CancelledEarly)
     end
 

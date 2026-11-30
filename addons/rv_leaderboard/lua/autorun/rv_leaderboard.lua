@@ -1050,6 +1050,7 @@ if SERVER then
             --sql.QueryTyped("INSERT OR IGNORE INTO player_info (steamid32) VALUES (?)", steamid32)
             --sql.QueryTyped("UPDATE player_info SET damage = damage + ? WHERE steamid32 = ?", damagecount, steamid32)
             sql.QueryTyped("INSERT INTO player_info (steamid32, timesjoined) VALUES(?, ?) ON CONFLICT(steamid32) DO UPDATE SET timesjoined=excluded.timesjoined", steamid32, count)
+            JoinBatches[steamid32] = nil
         end
 
         print("Finished writing batch" .. "(" .. i .. ")")

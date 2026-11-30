@@ -139,7 +139,8 @@ AddGamemodeHook("rv_gm.CanPickupDollFlag", "AllowDollFlagPickup", function(ply, 
 end)
 --]]
 AddGamemodeHook("rv_gm.DollFlagPickedUp", "DollFlagRTB", function(ply, ent)
-    print("HI", ply:Team(), ply, ent)
+    local IsValidPlayer = hook.Run("rv_gm.IsValidPlayer", ply)
+    if IsValidPlayer == false or ply:Team() == TEAM_SPECTATOR or ply:Team() == TEAM_UNASSIGNED then return end
     if ply:Team() == ent.TeamIndex then
         rv_gm.ReturnDollFlagToBase(ent)
         ent:ForcePlayerDrop()

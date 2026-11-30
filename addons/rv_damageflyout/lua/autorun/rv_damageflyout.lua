@@ -84,6 +84,13 @@ if CLIENT then
         return
     end, nil, "Recreate font")
 
+    hook.Add("InitPostEntity", "RefreshDamageFlyoutFont", function()
+        if ConVars["rv_damageflyouts_enabled"][2] ~= "1" then return end
+        local fontname = ConVars["rv_damageflyouts_font"][2]
+        local fontsize = ConVars["rv_damageflyouts_size"][2]
+        UpdateFlyoutFont(fontname, fontsize)
+    end)
+
     for ConVarName, ConVarObj in pairs(ConVars) do
         local str = ConVarObj:GetString()
         if ConVarName == "rv_damageflyouts_color" then --
@@ -102,6 +109,12 @@ if CLIENT then
                 new = tonumber(new)
             elseif ConVarName == "rv_damageflyouts_scale" then
                 new = tonumber(new)
+            elseif ConVarName == "rv_damageflyouts_enabled" then
+                if new == "1" then
+                    local fontname = ConVars["rv_damageflyouts_font"][2]
+                    local fontsize = ConVars["rv_damageflyouts_size"][2]
+                    UpdateFlyoutFont(fontname, fontsize)
+                end
             end
 
             ConVars[ConVarName][2] = new

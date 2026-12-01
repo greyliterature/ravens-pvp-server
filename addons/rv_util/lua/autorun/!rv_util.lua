@@ -430,6 +430,10 @@ if SERVER then
         --self["NW3_" .. VarIndex] = {VarNewValue, VarType}
         local EntIndex = self:EntIndex()
         NW3Vars[EntIndex] = NW3Vars[EntIndex] or {}
+        if NW3Vars[EntIndex][VarIndex] and NW3Vars[EntIndex][VarIndex] and NW3Vars[EntIndex][VarIndex][1] == VarNewValue then -- if the nw3var is already set and it is the exact same number, don't needlessly send a new net message to everyone 
+            return
+        end
+
         NW3Vars[EntIndex][VarIndex] = {VarNewValue, VarType}
         net.Start("NW3VarChanged")
         net.WriteUInt(EntIndex, MAX_EDICT_BITS)

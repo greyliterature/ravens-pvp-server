@@ -431,6 +431,7 @@ if SERVER then
         local EntIndex = self:EntIndex()
         NW3Vars[EntIndex] = NW3Vars[EntIndex] or {}
         if NW3Vars[EntIndex][VarIndex] and NW3Vars[EntIndex][VarIndex] and NW3Vars[EntIndex][VarIndex][1] == VarNewValue then -- if the nw3var is already set and it is the exact same number, don't needlessly send a new net message to everyone 
+            print("Duplicate NW3Var ", VarType, VarIndex, VarNewValue, " returning")
             return
         end
 

@@ -45,7 +45,7 @@ hook.Add("player_activate", "SpawnMessage", function(data)
         chat.AddText(JoinColor, "Player " .. Nick .. " has spawned " .. "( " .. SteamID32 .. " )")
         ----
         if GetConVar("rv_joinleave_joinsound_enable"):GetBool() == true then --
-            surface.PlaySound(GetConVar("rv_joinsound"):GetString())
+            surface.PlaySound(GetConVar("rv_joinleave_joinsound"):GetString())
             if GetConVar("rv_joinleave_joinsound_flash"):GetBool() == true and not system.HasFocus() then -- 
                 system.FlashWindow()
             end

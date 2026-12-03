@@ -22,6 +22,14 @@ local MapSettings = {
                     "1537" -- the fence's padlock
                 }
             }
+        },
+        ["ap___resistance___scratch"] = {
+            ["Blacklists"] = {},
+            ["Whitelists"] = {
+                ["GetClass"] = {
+                    "prop_door_rotating" -- only thing with this class should be the pool room door
+                },
+            }
         }
     },
 }

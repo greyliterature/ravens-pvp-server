@@ -23,7 +23,7 @@ local MapSettings = {
                 }
             }
         },
-        ["ap___resistance___scratch"] = {
+        ["ap___resistance____scratch"] = {
             ["Blacklists"] = {},
             ["Whitelists"] = {
                 ["GetClass"] = {

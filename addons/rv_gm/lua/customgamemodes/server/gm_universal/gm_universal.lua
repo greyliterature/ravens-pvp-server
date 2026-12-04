@@ -1202,7 +1202,7 @@ function rv_gm.EndMatch()
         loserstbl[teamindex] = teamscore
         if teamscore > BestTeamScore then
             -- 
-            WinnerIndex, BestTeamScore = teamindex, team.GetScore(BestTeamIndex)
+            WinnerIndex, BestTeamScore = teamindex, team.GetScore(teamindex)
         end
     end
 
@@ -1211,17 +1211,22 @@ function rv_gm.EndMatch()
     }
 
     for _, teamindex in ipairs(Teams) do
-        GameResult["Teams"][teamindex] = {}
-        GameResult["Teams"][teamindex]["Score"] = team.GetScore(teamindex)
-        GameResult["Teams"]["Players"] = {}
-        for _, ply in ipairs(team.GetPlayers(teamindex)) do
-            GameResult["Teams"]["Players"][ply:SteamID()] = {} -- unsure if this is needed, probably not
-            GameResult["Teams"][teamindex]["Players"] = GameResult["Teams"][teamindex]["Players"] or {}
-            GameResult["Teams"][teamindex]["Players"][ply:SteamID()] = {}
+        local players = team.GetPlayers(teamindex)
+        if #players > 0 then
+            local entry = {
+                Score = team.GetScore(teamindex),
+                Players = {}
+            }
+
+            for _, ply in ipairs(players) do
+                entry.Players[ply:SteamID()] = {}
+            end
+
+            GameResult.Teams[#GameResult.Teams + 1] = entry
         end
     end
 
-    WL.PlackettLuce(rv_gm.CurrentGamemode, GameResult)
+    if #GameResult.Teams >= 2 then WL.PlackettLuce(rv_gm.CurrentGamemode, GameResult) end
     --
     rv_gm.SetAllPlayersUnready()
     loserstbl[WinnerIndex] = nil

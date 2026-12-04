@@ -213,6 +213,20 @@ function MakeQueue(func, RateLimit, identifier)
     end
 end
 
+if SERVER or CLIENT and not team.NewGetScore then -- this is just for labelling
+    local oldGetScore = team.GetScore
+    function team.NewGetScore(teamindex)
+        local DoesTeamExist = team.Valid(teamindex)
+        if DoesTeamExist == false then
+            ErrorNoHaltWithStack("Tried to get score of team index that does not exist! Index: " .. (teamindex or "N/A"))
+            return
+        end
+        return oldGetScore(teamindex)
+    end
+
+    team.GetScore = team.NewGetScore
+end
+
 if SERVER then
     util.AddNetworkString("SetUpTeam")
     util.AddNetworkString("SendMultipleTeams")

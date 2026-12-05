@@ -29,9 +29,12 @@ hook.Add("player_activate", "SpawnMessage", function(data)
         return
     end
 
+    if CLIENT and not IsValid(Player(data.userid)) then --  likely called during a transition, let the server handle it
+        return
+    end
+
     local DataTable = (CLIENT and UserIDToData[data.userid]) or nil
     local Nick = (CLIENT and DataTable and DataTable["Nick"]) or Player(data.userid):Nick()
-
     local SteamID32 = (CLIENT and DataTable and DataTable["SteamID32"]) or Player(data.userid):SteamID()
     if CLIENT and GetConVar("rv_joinleave_use_steam_nicknames"):GetBool() == true then
         local FriendNickname = steamworks.GetPlayerName(util.SteamIDTo64(SteamID32))
@@ -51,6 +54,18 @@ hook.Add("player_activate", "SpawnMessage", function(data)
             end
         end
     end
+end)
+
+hook.Add("PlayerInitialSpawn", "SpawnMessage", function(ply, trans)
+    local SpawnMessageTable = {JoinColor, "Player " .. ply:Nick() .. " has spawned " .. "( " .. ply:SteamID() .. " )"}
+    if ply:IsBot() == true then -- bots dont run player_activate, so it has to be handled serverside
+        ColoredChatPrint(SpawnMessageTable)
+    else -- so ply knows that they spawned (kind of useful info)
+        ColoredChatPrint(SpawnTable, ply)
+    end
+
+    if trans ~= true then return end
+    ColoredChatPrint(SpawnMessageTable) -- if the player spawned from a transition they won't have the player's nick OR datatable
 end)
 
 gameevent.Listen("player_disconnect")

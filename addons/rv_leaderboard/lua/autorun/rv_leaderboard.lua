@@ -837,13 +837,13 @@ if CLIENT then
                     end
 
                     if result.previewid == FailCode then
-                        MatchMapMaterials[#MatchMapMaterials + 1] = Material("maps/thumb/noicon.png")
+                        MatchMapMaterials[#MatchMapMaterials + 1] = NOICONMAT
                         return
                     end
 
                     steamworks.Download(result.previewid, true, function(name)
                         --
-                        MatchMapMaterials[#MatchMapMaterials + 1] = AddonMaterial(name)
+                        MatchMapMaterials[#MatchMapMaterials + 1] = (name and AddonMaterial(name)) or NOICONMAT
                     end)
                 end)
             end

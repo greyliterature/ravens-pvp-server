@@ -16,7 +16,7 @@
 	"rv_sv_refill_refilltype"		"1"
 	"rv_sv_refill_refillmargin"		"1"
 	"rv_sv_refill_refillallweapons"		"1"
-	"rv_sv_refill_rewardmargin"		"0.330000"
+	"rv_sv_refill_rewardmargin"		"0.500000"
 	"clhr_shotguns"		"1"
 	"clhr_targetbits"		"255"
 	"clhr_subtick"		"0"

@@ -61,7 +61,7 @@ hook.Add("PlayerInitialSpawn", "SpawnMessage", function(ply, trans)
     if ply:IsBot() == true then -- bots dont run player_activate, so it has to be handled serverside
         ColoredChatPrint(SpawnMessageTable)
     else -- so ply knows that they spawned (kind of useful info)
-        ColoredChatPrint(SpawnTable, ply)
+        ColoredChatPrint(SpawnMessageTable, ply)
     end
 
     if trans ~= true then return end

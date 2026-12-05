@@ -3,112 +3,68 @@
 ----------------------------------------]]
 local Queries = {
     ["MATCH_DATA"] = {
-        query = "SELECT * FROM match_data WHERE winner_SteamID64 = ? OR loser_SteamID64 = ? LIMIT 10",
-        expectedargs = {"string", "string"},
+        query = "SELECT category, forfeited, COALESCE(loserscore, 999) AS loserscore, COALESCE(loserglicko, 999) AS loserglicko, loser_SteamID64, map, mapwsid, match_id, matchdate, winner_SteamID64, COALESCE(winnerscore, 999) AS winnerscore, rated, COALESCE(winnerglicko, 999) AS winnerglicko FROM match_data WHERE winner_SteamID64 = ? OR loser_SteamID64 = ? LIMIT 10",
+        expectedargs = {"String", "String"},
         expectedresponse = {
-            ["category"] = "String", --
-            ["forfeited"] = "Bool",
-            ["loserscore"] = {
-                "UInt", --
-                5
+            {"category", "String"},
+            {"forfeited", "Bool"},
+            {"loserscore", "UInt", 10},
+            {"loserglicko", "Int", 14},
+            {"loser_SteamID64", "UInt64"},
+            {"map", "String"},
+            {"mapwsid", "String",},
+            {"match_id", "UInt", 10},
+            {
+                "matchdate", -- https://en.wikipedia.org/wiki/Year_2038_problem
+                "UInt64"
             },
-            ["loserglicko"] = {
-                "Int", --
-                14,
-            },
-            ["loser_SteamID64"] = "UInt64",
-            ["map"] = "String",
-            ["mapwsid"] = "String",
-            ["match_id"] = {
-                "UInt", --
-                10
-            },
-            ["matchdate"] = "UInt64", -- https://en.wikipedia.org/wiki/Year_2038_problem
-            ["winner_SteamID64"] = "UInt64",
-            ["winnerscore"] = {
-                "UInt", --
-                5
-            },
-            ["rated"] = "Bool",
-            ["winnerglicko"] = {
-                "Int", --
-                14
-            },
+            {"winner_SteamID64", "UInt64"},
+            {"winnerscore", "UInt", 10},
+            {"rated", "Bool"},
+            {"winnerglicko", "Int", 14},
         }
     },
     ["MATCHES_PLAYED"] = {
         query = "WITH me AS (SELECT ? AS id) SELECT COUNT(*) AS matchesplayed, COALESCE(SUM(winner_SteamID64 = me.id), 0) AS matcheswon, COALESCE(SUM(loser_SteamID64 = me.id), 0) AS matcheslost, COALESCE(SUM(winnerscore = loserscore), 0) AS matchestied FROM match_data, me WHERE winner_SteamID64 = me.id OR loser_SteamID64 = me.id",
         expectedargs = {"String"},
         expectedresponse = {
-            ["matcheslost"] = {
-                "UInt", --
-                10
-            },
-            ["matchesplayed"] = {
-                "UInt", --
-                10
-            },
-            ["matcheswon"] = {
-                "UInt", --
-                10
-            },
-            ["matchestied"] = {
-                "UInt", --
-                10
-            }
-        },
+            --
+            {"matchesplayed", "UInt", 10},
+            {"matcheswon", "UInt", 10},
+            {"matcheslost", "UInt", 10},
+            {"matchestied", "UInt", 10},
+        }
     },
     ["MAPS_PLAYED"] = {
         query = "WITH me as (SELECT ? as steamid) SELECT map, mapwsid, COALESCE(SUM(winner_SteamID64 = me.steamid), 0) AS won, COALESCE(SUM(loser_SteamID64 = me.steamid), 0) AS lost FROM match_data, me WHERE winner_SteamID64 = me.steamid OR loser_SteamID64 = me.steamid GROUP BY map, mapwsid LIMIT 75",
         expectedargs = {"String"},
         expectedresponse = {
-            ["map"] = "String",
-            ["mapwsid"] = "String",
-            ["won"] = {
-                "UInt", --
-                10
-            },
-            ["lost"] = {
-                "UInt", --
-                10
-            }
+            --
+            {"map", "String"},
+            {"mapwsid", "String"},
+            {"won", "UInt", 10},
+            {"lost", "UInt", 10},
         }
     },
     ["PLAYER_INFO"] = {
         query = "SELECT damage, kills, deaths, timesjoined FROM player_info WHERE steamid32 = ?",
         expectedargs = {"String"},
         expectedresponse = {
-            ["damage"] = {
-                "UInt", --
-                10,
-            },
-            ["kills"] = {
-                "UInt", --
-                10
-            },
-            ["deaths"] = {
-                "UInt", --
-                10
-            },
-            ["timesjoined"] = {
-                "UInt", --
-                10,
-            }
+            --
+            {"damage", "UInt", 18},
+            {"kills", "UInt", 18},
+            {"deaths", "UInt", 18},
+            {"timesjoined", "UInt", 18},
         }
     },
     ["WEAPON_KILLS"] = {
         query = "SELECT weapon_kills.weaponclass, weapon_kills.kills AS kills, COALESCE(weapon_deaths.deaths, 0) AS deaths FROM weapon_kills LEFT JOIN weapon_deaths ON weapon_kills.steamid32 = weapon_deaths.steamid32 AND weapon_kills.weaponclass = weapon_deaths.weaponclass WHERE weapon_kills.steamid32 = ? LIMIT 100",
         expectedargs = {"String"},
         expectedresponse = {
-            ["deaths"] = {
-                "UInt", --
-                14
-            },
-            ["kills"] = {
-                "UInt", --
-                14
-            },
-            ["weaponclass"] = "String",
+            --
+            {"weaponclass", "String"},
+            {"kills", "UInt", 18},
+            {"deaths", "UInt", 18},
         }
     },
 }
@@ -146,21 +102,21 @@ if SERVER then
         net.WriteString(querycode) -- client has to know what hes getting back 
         for i = 1, NumSQLResultKeys do
             local resulttbl = result[i]
-            for responsename, responsetype in pairs(Queries[querycode].expectedresponse) do
-                local UIntBitCount = nil
+            --for responsename, responsetype in ipairs(Queries[querycode].expectedresponse) do
+            for _, tbl in ipairs(Queries[querycode].expectedresponse) do
+                local responsename = tbl[1]
+                local responsetype = tbl[2]
+                local UIntBitCount = tbl[3]
+                local value = resulttbl[responsename]
+                --[[
                 if istable(responsetype) then -- its a UInt table
                     UIntBitCount = responsetype[2]
                     responsetype = responsetype[1]
                 end
-
+                --]]
                 --if querycode == "MAPS_PLAYED" then print(responsetype, responsename) end
-                local Value = resulttbl[responsename]
-                if Value == nil then
-                    if responsetype == "UInt" then
-                        Value = -99999
-                    end
-                end 
-                net["Write" .. responsetype](Value, UIntBitCount)
+                if value == nil then ErrorNoHaltWithStack("sql.askserver nil value for " .. (responsename or "N/A") .. " " .. (responsetype or "N/A") .. " " .. (UIntBitCount or "N/A")) end
+                net["Write" .. responsetype](value, UIntBitCount)
             end
         end
 
@@ -193,13 +149,17 @@ elseif CLIENT then
         local resulttbl = {}
         for i = 1, NumSQLResultKeys do
             resulttbl[#resulttbl + 1] = {}
-            for responsename, responsetype in pairs(Queries[querycode].expectedresponse) do
-                local UIntBitCount = nil
+            --for responsename, responsetype in ipairs(Queries[querycode].expectedresponse) do
+            for _, tbl in ipairs(Queries[querycode].expectedresponse) do
+                local responsename = tbl[1]
+                local responsetype = tbl[2]
+                local UIntBitCount = tbl[3]
+                --[[
                 if istable(responsetype) then -- its a UInt table
                     UIntBitCount = responsetype[2]
                     responsetype = responsetype[1]
                 end
-
+                --]]
                 resulttbl[#resulttbl][responsename] = net["Read" .. responsetype](UIntBitCount)
             end
         end
@@ -620,6 +580,7 @@ if CLIENT then
 
         local FailCode = "18446744073709551615"
         local MaxSegments = 8
+        local NOICONMAT = Material("maps/thumb/noicon.png")
         sql.AskServer("MAPS_PLAYED", {CurrentlyOpenedProfile}, function(querycode, resulttbl)
             for i = 1, math.min(#resulttbl, MaxSegments) do
                 local map = resulttbl[i].map
@@ -638,14 +599,14 @@ if CLIENT then
 
                 steamworks.FileInfo(wsid, function(result)
                     if result.previewid == FailCode then
-                        IconMaterials[i] = Material("maps/thumb/noicon.png")
+                        IconMaterials[i] = NOICONMAT
                         return
                     end
 
                     RadarChart:SetPercents(Percents_2)
                     steamworks.Download(result.previewid, true, function(name)
                         --
-                        IconMaterials[i] = AddonMaterial(name)
+                        IconMaterials[i] = (name and AddonMaterial(name)) or NOICONMAT
                     end)
                 end)
             end
@@ -810,7 +771,7 @@ if CLIENT then
                 local kills = _WeaponStats[i][3]
                 local weaponclass = _WeaponStats[i][1]
                 Percents[#Percents + 1] = kills / killssum
-                Labels[#Labels + 1] = WeaponToNiceName[weaponclass]
+                Labels[#Labels + 1] = WeaponToNiceName[weaponclass] or weaponclass
             end
 
             PieChart:SetPercents(Percents)
@@ -961,14 +922,16 @@ if SERVER then
     local WeaponDeathBatches = {}
     local KillBatches = {}
     local DeathBatches = {}
+    local LastDamageGiven = {}
     hook.Add("PostEntityTakeDamage", "TrackPlayerDamage", function(ent, dmginfo, wasdamagetaken)
         if not ent:IsPlayer() then return end
         if wasdamagetaken == false then return end
         local attacker = dmginfo:GetAttacker()
         if not attacker:IsPlayer() then return end
         local attacker_steamid32 = attacker:SteamID()
-        DamageBatches[attacker_steamid32] = (DamageBatches[attacker_steamid32] or 0) + dmginfo:GetDamage()
-        if ent:Alive() == false or ent:Health() <= 0 then --
+        DamageBatches[attacker_steamid32] = (DamageBatches[attacker_steamid32] or 0) + math.floor(dmginfo:GetDamage())
+        if (ent:Alive() == false or ent:Health() <= 0) and LastDamageGiven[attacker] ~= CurTime() then --
+            LastDamageGiven[attacker] = CurTime()
             local weapused = dmginfo:GetWeapon()
             local ent_steamid32 = ent:SteamID()
             if IsValid(weapused) then --
@@ -995,7 +958,7 @@ if SERVER then
     --[[-write the memory into sql-]]
     -- sql.QueryTyped("UPDATE player_glickos SET matchesplayed = matchesplayed + 1 WHERE steamid64 = ? OR steamid64 = ?", winner_steamid64, loser_steamid64)
     local BatchClearDelay = 240
-    local BatchRunCount = 500 -- limiting the for loop is probably a good idea to not lag the server ever BatchClearDelay seconds
+    local BatchRunCount = 500 -- limiting the for loop is probably a good idea to not lag the server every BatchClearDelay seconds
     timer.Create("SendBatchesSQL", BatchClearDelay, 0, function()
         print("Writing batch to sql")
         local i = 0
@@ -1047,10 +1010,10 @@ if SERVER then
         end
 
         for steamid32, count in pairs(JoinBatches) do
-            --sql.QueryTyped("INSERT OR IGNORE INTO player_info (steamid32) VALUES (?)", steamid32)
-            --sql.QueryTyped("UPDATE player_info SET damage = damage + ? WHERE steamid32 = ?", damagecount, steamid32)
-            sql.QueryTyped("INSERT INTO player_info (steamid32, timesjoined) VALUES(?, ?) ON CONFLICT(steamid32) DO UPDATE SET timesjoined=excluded.timesjoined", steamid32, count)
+            if i >= BatchRunCount then break end
+            sql.QueryTyped("INSERT INTO player_info (steamid32, timesjoined) VALUES(?, ?) ON CONFLICT(steamid32) DO UPDATE SET timesjoined = timesjoined + excluded.timesjoined", steamid32, count)
             JoinBatches[steamid32] = nil
+            i = i + 1
         end
 
         print("Finished writing batch" .. "(" .. i .. ")")

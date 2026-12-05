@@ -64,6 +64,14 @@ end)
 
 local InvalidFallback = 134634196349634 -- A player's arenanumber should never be set to this number. If the fallback of the player == InvalidFallback then the nwint didnt get set
 hook.Add("ShouldCollide", "MakePlayersNotCollide", function(ent1, ent2)
-
-    return ent1:GetNWInt("ArenaNumber", 0) == ent2:GetNWInt("ArenaNumber", 0)
+    if ent1:IsWorld() or ent2:IsWorld() then return end
+    --print(ent1:GetClass(), ent2:GetClass(), ent1:GetNWInt("ArenaNumber", InvalidFallback), ent2:GetNWInt("ArenaNumber", InvalidFallback))
+    local ent1owner = ent1:GetOwner()
+    local ent2owner = ent2:GetOwner()
+    if IsValid(ent1owner) then ent1 = ent1owner end
+    if IsValid(ent2owner) then ent2 = ent2owner end
+    if ent1:GetNWInt("ArenaNumber", InvalidFallback) == InvalidFallback and ent2:GetNWInt("ArenaNumber", InvalidFallback) == InvalidFallback then return end
+    if ent1:IsPlayer() and ent2:IsPlayer() then --
+        return ent1:GetNWInt("ArenaNumber", 0) == ent2:GetNWInt("ArenaNumber", 0)
+    end
 end)

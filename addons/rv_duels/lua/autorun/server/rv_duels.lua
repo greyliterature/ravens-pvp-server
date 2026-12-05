@@ -301,6 +301,11 @@ local function StartDuel(CallingPly, InvitedPly)
     end)
 end
 
+hook.Add("FSpectate_canSpectate", "DisallowDuelSpectate", function(ply, target)
+    --
+    if ply.InDuel then return false end
+end)
+
 local function DuelRSVP(ply, RSVPResult)
     RSVPResult = (RSVPResult == "!a" and true) or (RSVPResult == "!d" and false)
     if ply.InDuel then --
@@ -391,12 +396,9 @@ local InvalidFallback = 134634196349634 -- A player's arenanumber should never b
 hook.Add("ShouldCollide", "MakePlayersNotCollide", function(ent1, ent2)
     if ent1:IsWorld() or ent2:IsWorld() then return end
     --print(ent1:GetClass(), ent2:GetClass(), ent1:GetNWInt("ArenaNumber", InvalidFallback), ent2:GetNWInt("ArenaNumber", InvalidFallback))
-    if IsValid(ent1:GetOwner()) then ent1 = ent1:GetOwner() end 
+    if IsValid(ent1:GetOwner()) then ent1 = ent1:GetOwner() end
     if IsValid(ent2:GetOwner()) then ent2 = ent2:GetOwner() end
-    if ent1:GetNWInt("ArenaNumber", InvalidFallback) == InvalidFallback and ent2:GetNWInt("ArenaNumber", InvalidFallback) == InvalidFallback then 
-        return 
-    end
-    
+    if ent1:GetNWInt("ArenaNumber", InvalidFallback) == InvalidFallback and ent2:GetNWInt("ArenaNumber", InvalidFallback) == InvalidFallback then return end
     return ent1:GetNWInt("ArenaNumber", 0) == ent2:GetNWInt("ArenaNumber", 0)
 end)
 

@@ -38,7 +38,7 @@ hook.Add("player_activate", "SpawnMessage", function(data)
     local SteamID32 = (CLIENT and DataTable and DataTable["SteamID32"]) or Player(data.userid):SteamID()
     if CLIENT and GetConVar("rv_joinleave_use_steam_nicknames"):GetBool() == true then
         local FriendNickname = steamworks.GetPlayerName(util.SteamIDTo64(SteamID32))
-        if FriendNickname and FriendNickname ~= "[unknown]" and FriendNickname ~= "" then --
+        if FriendNickname and FriendNickname ~= "[unknown]" and FriendNickname ~= "" and FriendNickname ~= Nick then --
             Nick = FriendNickname .. "*"
         end
     end

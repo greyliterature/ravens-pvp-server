@@ -1,7 +1,7 @@
 "CVars"
 {
 	"rv_sv_refill_ammo_on_spawn"		"1"
-	"rv_sv_maxhealth"		"150"
+	"rv_sv_maxhealth"		"100"
 	"rv_sv_spawnhealth"		"100"
 	"rv_sv_maxarmor"		"50"
 	"rv_sv_spawnarmor"		"50"

@@ -16,6 +16,7 @@ hook.Add("NetworkEntityCreated", "FixVoiceBug", function(ent)
         print("muted " .. ((ply == LocalPlayer() and "You") or ply:Nick()))
         timer.Simple(1, function()
             -- should this delay be this short? worth testing
+            if not IsValid(ply) then return end
             ply:SetMuted(false) -- we dont want to keep them muted, this will bring back the element in time
             print("unmuted " .. ((ply == LocalPlayer() and "You") or ply:Nick()))
         end)

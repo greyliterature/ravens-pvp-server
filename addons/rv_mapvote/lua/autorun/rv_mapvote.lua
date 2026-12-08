@@ -43,6 +43,7 @@ if SERVER then
 
     SetGlobal3("Int", "MapVote_VoteCancelRatio", MapVote.VoteCancelRatio)
     function MapVote.StartVote(time)
+        MapVote.ResetVotes()
         local TimeString = os.date("%H:%M:%S", os.time())
         print("MapVote: Starting at " .. CurTime() .. ", " .. TimeString)
         time = time or MapVote.DefaultDuration
@@ -132,6 +133,7 @@ if SERVER then
     end
 
     function MapVote.ResetVotes()
+        MapVote.PlayerSkipVotes = {}
         MapVote.PlayerVotes = {}
         MapVote.PlayerSkipVotes = {}
     end
@@ -157,9 +159,7 @@ if SERVER then
             PrintMessage(HUD_PRINTTALK, CanceledMessage)
             return
         end
-
         --RunConsoleCommand("changelevel" .. RandomWinningMap)
-        MapVote.ResetVotes()
     end
 
     MapVote._maps = nil
@@ -334,6 +334,7 @@ elseif CLIENT then
     local EndDate = 0
     net.Receive("MapVote_VoteStarted", function(_, _)
         EndDate = net.ReadFloat()
+        MapVote.NumberOfCancellers = 0
         MapVote.PlayerVotes = {}
         MapVote.CategoryVotes = {}
         MapVote.MapDict = {}
@@ -464,7 +465,6 @@ elseif CLIENT then
     --[[-------------------------------------------------------
         FRAME STUFF
     ---------------------------------------------------------]]
-    hook.Run("MapVote_Started")
     function MapVote.FinishVote(CancelledEarly)
         if IsValid(MapVote.Panel) then MapVote.Panel:Remove() end
         local WinningMap = nil -- make a loop or function or something to assume this, probably look at MapVoteWinnersTable[1]
@@ -712,7 +712,9 @@ elseif CLIENT then
         -- always make outer panel hold 6 icons + 2 rowgaps to account for horiz sgrid padding 
         -- and 2 headers
         local WinnersHeaderSize = HeaderSize * 0.5
-        OuterPanel:SetSize(IconSize * 6 + RowGap * 5 + RowGap * 2, ScrH() * 0.5 + HeaderSize * 2 + WinnersHeaderSize)
+        local MapVotePanelWidth = IconSize * 6 + RowGap * 5 + RowGap * 2
+        local ModifiersPanelWidth = ScrW() * 0.2
+        OuterPanel:SetSize(MapVotePanelWidth + ModifiersPanelWidth, ScrH() * 0.5 + HeaderSize * 2 + WinnersHeaderSize)
         OuterPanel:Center()
         if debugvgui == true then --
             OuterPanel:SetPos(math.random(0, ScrW()), math.random(0, ScrH()))
@@ -721,7 +723,45 @@ elseif CLIENT then
         function OuterPanel.Paint(_, _, _)
         end
 
-        local TopHeader = vgui.Create("DPanel", OuterPanel)
+        local MapVotePanel = vgui.Create("DPanel", OuterPanel)
+        MapVotePanel:Dock(LEFT)
+        MapVotePanel:SetWide(MapVotePanelWidth)
+        local ModifierPanel = vgui.Create("DPanel", OuterPanel)
+        ModifierPanel:Dock(LEFT)
+        ModifierPanel:SetWide(ModifiersPanelWidth)
+        function ModifierPanel.Paint(_, w, h)
+            surface.SetDrawColor(color_cod_light_black)
+            surface.DrawRect(0, 0, w, h)
+            surface.SetDrawColor(color_cod_lighter_black)
+            surface.DrawOutlinedRect(0, 0, w, h, 7)
+        end
+
+        local Modifiers = {
+            [1] = {
+                ["Title"] = "Gamemode",
+                ["SubChoices"] = {"Clan arena", "Clan arena", "Clan arena"},
+                ["Voters"] = {},
+            },
+            [2] = {
+                ["Title"] = "Branch",
+                ["SubChoices"] = {"Test"},
+                ["Voters"] = {}
+            }
+        }
+
+        local ModifierHeaders = {}
+        for _, tbl in ipairs(Modifiers) do
+            local Modifiers = tbl["Title"]
+            local SubChoices = tbl["SubChoices"]
+            local ModifierHeader = vgui.Create("DPanel", ModifierPanel)
+            ModifierHeader.SubChoices = {}
+            for _, SubChoice in ipairs(SubChoices) do
+                --local SubChoiceRect = vgui.Create()
+                ModifierHeader.SubChoices[#ModifierHeader.SubChoices + 1] = SubChoiceRect
+            end
+        end
+
+        local TopHeader = vgui.Create("DPanel", MapVotePanel)
         TopHeader:Dock(TOP)
         TopHeader:SetTall(HeaderSize)
         function TopHeader.Paint(_, w, h)
@@ -732,7 +772,7 @@ elseif CLIENT then
             draw.SimpleText("Vote new map", MapVote.iconFont(40), w - TextMargin, h * 0.5, color_white, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
         end
 
-        local WinnersHeader = vgui.Create("DPanel", OuterPanel)
+        local WinnersHeader = vgui.Create("DPanel", MapVotePanel)
         WinnersHeader:Dock(TOP)
         WinnersHeader:SetTall(WinnersHeaderSize)
         function WinnersHeader.Paint(_, w, h)
@@ -752,9 +792,9 @@ elseif CLIENT then
         end
 
         --
-        local ScrollPanel = vgui.Create("DScrollPanel", OuterPanel)
+        local ScrollPanel = vgui.Create("DScrollPanel", MapVotePanel)
         ScrollPanel:Dock(TOP)
-        ScrollPanel:SetWide(OuterPanel:GetWide())
+        ScrollPanel:SetWide(MapVotePanel:GetWide())
         ScrollPanel:SetTall(ScrH() * 0.5)
         -- SCROLLPANELS HEIGHT IS WRONG. there is a large margin below the bottom dropdown, which is ugly
         local VBar = ScrollPanel:GetVBar()
@@ -809,7 +849,6 @@ elseif CLIENT then
                 DropDown:Dock(TOP)
                 DropDown:SetWide(VoteFrame:GetWide())
                 DropDown:DockMargin(0, 0, 0, TopDropDock)
-                print(SixtyFour, "aa")
                 DropDown:SetTall(SixtyFour * 0.5)
                 DropDown:SetCategoryTitle(Title)
                 DropDown:SetBackgroundColor(color_cod_lighter_black)
@@ -978,10 +1017,10 @@ elseif CLIENT then
         end
 
         MakeDropdowns()
-        local BottomHeader = vgui.Create("DPanel", OuterPanel)
+        local BottomHeader = vgui.Create("DPanel", MapVotePanel)
         BottomHeader:Dock(TOP)
         BottomHeader:SetTall(HeaderSize)
-        BottomHeader:SetWide(OuterPanel:GetWide())
+        BottomHeader:SetWide(MapVotePanel:GetWide())
         function BottomHeader.Paint(_, w, h)
             surface.SetDrawColor(color_cod_black)
             surface.DrawRect(0, 0, w, h)
@@ -989,11 +1028,11 @@ elseif CLIENT then
         end
 
         MapVote.BottomHeader = BottomHeader
+        print(math.ceil(player.GetCount() * MapVote.VoteCancelRatio))
         MapVote.MakeCheckBoxes(BottomHeader, math.ceil(player.GetCount() * MapVote.VoteCancelRatio))
         function ScreenPanel.OnKeyCodePressed(self, keyCode)
-            if keyCode == KEY_SPACE then
+            if keyCode == KEY_SPACE then --
                 MapVote.VoteToCancel()
-                print("ye")
             end
         end
 

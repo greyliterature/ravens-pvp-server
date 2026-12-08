@@ -19,6 +19,7 @@ hook.Add("player_connect_client", "ConnectMessage", function(data)
         UserIDToData[data.userid] = UserIDToData[data.userid] or {}
         UserIDToData[data.userid]["Nick"] = data.name
         UserIDToData[data.userid]["SteamID32"] = data.networkid
+        UserIDToData[data.userid]["IsBot"] = tobool(data.bot)
         chat.AddText(JoinColor, "Player " .. data.name .. " has joined the game " .. "( " .. data.networkid .. " )")
     end
 end)
@@ -29,11 +30,17 @@ hook.Add("player_activate", "SpawnMessage", function(data)
         return
     end
 
+    local DataTable = (CLIENT and UserIDToData[data.userid]) or nil
+    local IsBot = (CLIENT and UserIDToData[data.userid]["IsBot"])
+    PrintTable(DataTable)
+    if IsBot == true then 
+        return
+    end
+
     if CLIENT and not IsValid(Player(data.userid)) then --  likely called during a transition, let the server handle it
         return
     end
 
-    local DataTable = (CLIENT and UserIDToData[data.userid]) or nil
     local Nick = (CLIENT and DataTable and DataTable["Nick"]) or Player(data.userid):Nick()
     local SteamID32 = (CLIENT and DataTable and DataTable["SteamID32"]) or Player(data.userid):SteamID()
     if CLIENT and GetConVar("rv_joinleave_use_steam_nicknames"):GetBool() == true then

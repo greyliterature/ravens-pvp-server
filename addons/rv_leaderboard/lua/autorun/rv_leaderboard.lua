@@ -817,33 +817,40 @@ if CLIENT then
         local _, TextH = surface.GetTextSize("Matches history")
         --MatchHistory:DockPadding(MarginFromEdge, Panel:GetWide() * 0.01 + TextH, MarginFromEdge, Panel:GetWide() * 0.01 + TextH)
         local MatchesHistory = {}
+        local UniqueMapsNeededToDownload = 0
         local MatchMapMaterials = {}
         local function HasLoadedAllMatchMaps()
-            return #MatchMapMaterials == #MatchesHistory
+            return table.Count(MatchMapMaterials) == UniqueMapsNeededToDownload
         end
 
         sql.AskServer("MATCH_DATA", {CurrentlyOpenedProfile, CurrentlyOpenedProfile}, function(querycode, resulttbl)
             MatchesHistory = resulttbl
+            local UniqueMaps = {}
+            for i = 1, #MatchesHistory do
+                local map = MatchesHistory[i].map
+                UniqueMaps[map] = true
+            end
+            UniqueMapsNeededToDownload = table.Count(UniqueMaps)
             for i = 1, #MatchesHistory do
                 local map = MatchesHistory[i].map
                 local wsid = MatchesHistory[i].mapwsid
                 steamworks.FileInfo(wsid, function(result)
                     if map == "gm_construct" then
-                        MatchMapMaterials[#MatchMapMaterials + 1] = Material("maps/thumb/gm_construct.png")
+                        MatchMapMaterials[map] = Material("maps/thumb/gm_construct.png")
                         return
                     elseif map == "gm_flatgrass" then
-                        MatchMapMaterials[#MatchMapMaterials + 1] = Material("maps/thumb/gm_flatgrass.png")
+                        MatchMapMaterials[map] = Material("maps/thumb/gm_flatgrass.png")
                         return
                     end
 
                     if result.previewid == FailCode then
-                        MatchMapMaterials[#MatchMapMaterials + 1] = NOICONMAT
+                        MatchMapMaterials[map] = NOICONMAT
                         return
                     end
 
                     steamworks.Download(result.previewid, true, function(name)
                         --
-                        MatchMapMaterials[#MatchMapMaterials + 1] = (name and AddonMaterial(name)) or NOICONMAT
+                        MatchMapMaterials[map] = (name and AddonMaterial(name)) or NOICONMAT
                     end)
                 end)
             end
@@ -852,6 +859,7 @@ if CLIENT then
             MatchHistory:DockPadding(MarginFromEdge, Panel:GetWide() * 0.01 + TextH, MarginFromEdge, 0)
             for i = 1, #MatchesHistory do
                 local tbl = MatchesHistory[i]
+                local map = MatchesHistory[i].map
                 local MatchPanel = vgui.Create("DPanel", MatchHistory)
                 --MatchPanel:Dock(TOP)
                 local MatchPanelHeight = MatchHistory:GetTall() * 0.07
@@ -870,7 +878,7 @@ if CLIENT then
                     surface.SetDrawColor((tbl.winner_SteamID64 == CurrentlyOpenedProfile and color_green) or (tbl.winnerscore == tbl.loserscore and color_fadedyellow) or color_fadedred)
                     DrawDot(DotsMargin, h * 0.5)
                     surface.SetDrawColor(color_white)
-                    surface.SetMaterial(MatchMapMaterials[i])
+                    surface.SetMaterial(MatchMapMaterials[map])
                     surface.DrawTexturedRect(DotsMargin * 2, (h - MapRectSize) * 0.5, MapRectSize, MapRectSize)
                     draw.SimpleText(tbl.map, "Stratum_Bold_Smaller", DotsMargin * 2 + w * 0.09, h * 0.5, color_csgodarkgrey, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
                     draw.SimpleText(tbl.winnerscore .. " - " .. tbl.loserscore, "Stratum_Bold_Smaller", w * 0.5, h * 0.5, color_csgodarkgrey, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)

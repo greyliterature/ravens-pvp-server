@@ -542,7 +542,7 @@ function rv_gm.RevealFlag(revealedply, ent, bool)
     net.WriteEntity(ent)
     net.WriteBool(bool)
     net.Broadcast()
-    hook.Run("rv_gm.FlagRevealed", revealedply, ent, Revealed)
+    hook.Run("rv_gm.FlagRevealed", revealedply, ent, bool)
     ent.Revealed = bool
     if bool == false or bool == nil then timer.Remove("FlagRevelation" .. ent:EntIndex()) end
 end
@@ -571,7 +571,7 @@ AddGamemodeHook("GravGunOnDropped", "NetworkGravGunForFlags", function(ply, ent)
     ent.LastPickedUpPly = nil
     if ent.AtBase == false then
         timer.Create("RTBDollFlag" .. ent:EntIndex(), FlagReturnDelay, 1, function()
-            if ent.LastPickedUpPly then return end
+            if IsValid(ent.LastPickedUpPly) then return end
             if not IsValid(ent) then return end
             rv_gm.ReturnDollFlagToBase(ent) --
         end)
@@ -587,14 +587,12 @@ end)
 
 function rv_gm.SetDollPhysicsStatic(doll)
     local physobj = doll:GetPhysicsObject()
-    --physobj:SetAngleDragCoefficient(1000000)
     physobj:SetDragCoefficient(1000000)
-    --physobj:SetDamping(100000, 100000)
-    --physobj:SetInertia(Vector(100000, 100000, 100000))
-    doll:SetCollisionGroup(COLLISION_GROUP_WEAPON)
-    doll:SetVelocity(vector_origin)
     physobj:SetAngleVelocity(vector_origin)
     physobj:SetAngleVelocityInstantaneous(vector_origin)
+    physobj:SetVelocityInstantaneous(vector_origin)
+    doll:SetCollisionGroup(COLLISION_GROUP_WEAPON)
+    doll:SetVelocity(vector_origin)
     doll:SetAngles(angle_zero)
 end
 
@@ -636,7 +634,7 @@ AddGamemodeHook("GravGunPunt", "DollFlagPunt", function(ply, ent)
     --
     if not ent.IsDollFlag then return end
     local CanPunt = hook.Run("rv_gm.DollFlagPunt", ply, ent)
-    return CanPunt
+    if CanPunt == false then return false end
 end)
 
 --[[------------------------------

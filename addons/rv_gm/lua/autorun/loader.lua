@@ -65,6 +65,7 @@ GamemodeEntities = {}
 function RemoveLastGamemodesEntities()
     for i = #GamemodeEntities, 1, -1 do
         if IsValid(GamemodeEntities[i]) then --
+            GamemodeEntities[i]:RemoveCallOnRemove("rv_gm.CallOnRemove")
             GamemodeEntities[i]:Remove()
         end
 
@@ -228,7 +229,6 @@ hook.Add("PlayerDisconnected", "DiscountVotesOnDisconnect", function(ply)
     local team1_players = #team.GetPlayers(1)
     local team2_players = #team.GetPlayers(2)
     if team1_players > 0 and team2_players > 0 then return end
-    if rv_gm.IsMatchInProgress == false then return end
     if rv_gm.CurrentGamemode ~= "FFA" then -- this should check if the team is teambased, checking team1 and team2 players always is not a good idea, (what if its FFAKOTH? what then)
         SetGamemode("FFA")
     end

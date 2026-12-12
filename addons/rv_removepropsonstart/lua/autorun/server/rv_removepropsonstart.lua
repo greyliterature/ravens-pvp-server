@@ -30,6 +30,14 @@ local MapSettings = {
                     "prop_door_rotating" -- only thing with this class should be the pool room door
                 },
             }
+        },
+         ["hns_poolparty"] = {
+            ["Blacklists"] = {},
+            ["Whitelists"] = {
+                ["GetClass"] = {
+                    "prop_dynamic" -- only thing with this class should be the pool room door
+                },
+            }
         }
     },
 }

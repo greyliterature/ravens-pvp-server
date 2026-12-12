@@ -212,6 +212,17 @@ if CLIENT then
         HitGroups[HITGROUP_GEAR] = net.ReadFloat() -- theres a break for some reason
     end)
 
+    local HandicapDamageRatio = 1
+    local HandicapDamageRatioConVar = GetConVar("rv_handicap")
+    HandicapDamageRatio = tonumber(HandicapDamageRatioConVar:GetFloat() * 0.01) or 1
+    --[[
+    -- somehow, this callback does not fire (what?)
+    cvars.AddChangeCallback("rv_handicap", function(convar, _, new)
+        HandicapDamageRatio = tonumber(new)
+        HandicapDamageRatio = HandicapDamageRatio or 1 -- tonumber(new) can return nil, so fallback to 1
+    end, "rv_handicap_damageflyouts")
+    PrintTable(cvars.GetConVarCallbacks("rv_handicap"))
+    --]]
     local CollectionDamage = 0
     local PelletCount = 0
     local LastHit = nil
@@ -219,12 +230,14 @@ if CLIENT then
     local Shots = {}
     hook.Add("ScalePlayerDamage", "rv_damageflyout", function(ply, hitgroup, dmginfo)
         if not IsFirstTimePredicted() then return end
+        if ConVars["rv_damageflyouts_enabled"][2] ~= "1" then return end
+        HandicapDamageRatio = tonumber(HandicapDamageRatioConVar:GetFloat() * 0.01) or 1 -- because for some reason the callback won't fire, we have to do check it every single time
         local Attacker = dmginfo:GetAttacker()
         local localply = LocalPlayer()
         if Attacker ~= localply then return end
         local HitPos = dmginfo:GetDamagePosition()
         local weapclass = dmginfo:GetWeapon():GetClass() -- can this be invalid?
-        local Damage = dmginfo:GetDamage() * (HitGroups[hitgroup] or 1)
+        local Damage = math.Truncate(dmginfo:GetDamage() * (HitGroups[hitgroup] or 1) * HandicapDamageRatio, 1)
         local xmultiple, ymultiple = RandomGravMultiple()
         if ConVars["rv_damageflyouts_combine_shotgun"][2] == "1" then
             CollectionDamage = CollectionDamage + Damage

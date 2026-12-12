@@ -500,6 +500,13 @@ function rv_gm.CreateDollFlag(vec, teamindex)
         net.Broadcast()
     end)
 
+    doll:CallOnRemove("rv_gm.CallOnRemove", function(ent, _)
+        if string.upper(rv_gm.CurrentGamemode) ~= "CTF" then return end
+        PrintMessage(HUD_PRINTTALK, ent.TeamIndex .. " flag removed somehow, respawning")
+        rv_gm.CreateDollFlag(vec, teamindex)
+        return
+    end)
+
     CTFDollFlags[doll] = true
     CTFEntities[doll] = true
     --local trigger = rv_gm.CreateTrigger(Vector(0, 0, 0), doll, DollDetectionMins, DollDetectionMaxes, team.GetColor(teamindex), starttouchfunc, print("yoo"), print("yoooo"))
@@ -547,8 +554,7 @@ function rv_gm.RevealFlag(revealedply, ent, bool)
     if bool == false or bool == nil then timer.Remove("FlagRevelation" .. ent:EntIndex()) end
 end
 
-util.AddNetworkString("PlayerPickedUpCTFEntity")
-AddGamemodeHook("GravGunOnPickedUp", "NetworkGravGunForFlags", function(ply, ent)
+local function NetworkGravGunPickupForFlags(ply, ent)
     if not CTFEntities[ent] then return end
     ent.LastPickedUpPly = ply
     ent.AtBase = false
@@ -564,9 +570,9 @@ AddGamemodeHook("GravGunOnPickedUp", "NetworkGravGunForFlags", function(ply, ent
             rv_gm.RevealFlag(ent.LastPickedUpPly, ent, not ent.AtBase)
         end
     end)
-end)
+end
 
-AddGamemodeHook("GravGunOnDropped", "NetworkGravGunForFlags", function(ply, ent)
+local function NetworkGravGunDropForFlags(ply, ent)
     if not CTFEntities[ent] then return end
     ent.LastPickedUpPly = nil
     if ent.AtBase == false then
@@ -583,6 +589,28 @@ AddGamemodeHook("GravGunOnDropped", "NetworkGravGunForFlags", function(ply, ent)
     net.WriteEntity(ent)
     net.WritePlayer(ply)
     net.Broadcast()
+end
+
+util.AddNetworkString("PlayerPickedUpCTFEntity")
+AddGamemodeHook("GravGunOnPickedUp", "NetworkGravGunForFlags", function(ply, ent)
+    NetworkGravGunPickupForFlags(ply, ent)
+    return
+end)
+
+AddGamemodeHook("OnPlayerPhysicsPickup", "NetworkGravGunForFlags", function(ply, ent)
+    NetworkGravGunPickupForFlags(ply, ent)
+    return
+end)
+
+AddGamemodeHook("OnPlayerPhysicsDrop", "NetworkGravGunForFlags", function(ply, ent, _)
+    NetworkGravGunDropForFlags(ply, ent)
+    return
+end)
+
+
+AddGamemodeHook("GravGunOnDropped", "NetworkGravGunForFlags", function(ply, ent)
+    NetworkGravGunDropForFlags(ply, ent)
+    return
 end)
 
 function rv_gm.SetDollPhysicsStatic(doll)
@@ -622,10 +650,20 @@ end
 AddGamemodeHook("GravGunPickupAllowed", "DollFlagPickup", function(ply, ent)
     if not ent.IsDollFlag then return end
     local CanPickupDollFlag = hook.Run("rv_gm.CanPickupDollFlag", ply, ent)
-    return CanPickupDollFlag
+    if CanPickupDollFlag == false then return CanPickupDollFlag end
+end)
+
+AddGamemodeHook("AllowPlayerPickup", "DollFlagPickup", function(ply, ent)
+    local CanPickupDollFlag = hook.Run("rv_gm.CanPickupDollFlag", ply, ent)
+    if CanPickupDollFlag == false then return CanPickupDollFlag end
 end)
 
 AddGamemodeHook("GravGunOnPickedUp", "DollFlagPickup", function(ply, ent)
+    if not ent.IsDollFlag then return end
+    hook.Run("rv_gm.DollFlagPickedUp", ply, ent)
+end)
+
+AddGamemodeHook("OnPlayerPhysicsPickup", "DollFlagPickup", function(ply, ent)
     if not ent.IsDollFlag then return end
     hook.Run("rv_gm.DollFlagPickedUp", ply, ent)
 end)

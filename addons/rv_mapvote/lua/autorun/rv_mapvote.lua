@@ -1,4 +1,30 @@
-if SERVER then AddCSLuaFile("autorun/shared/ulx_mapvote.lua") end
+local MapVoteRateLimit = nil
+-- not much reason to put this in another file right now
+local Modifiers = {
+    [1] = {
+        ["Title"] = "Gamemode",
+        ["SubChoices"] = {
+            ["Clan arena"] = "CA",
+            ["Capture the flag"] = "CTF",
+            ["King of the Hill"] = "KOTH"
+        },
+        ["Voters"] = {},
+    },
+    [2] = {
+        ["Title"] = "Branch",
+        ["SubChoices"] = {
+            ["Test"] = "",
+        },
+        ["Voters"] = {}
+    }
+}
+
+if SERVER then
+    AddCSLuaFile("mapvote_includes/ulx_mapvote.lua")
+    MapVoteRateLimit = include("mapvote_includes/vguilogic_smapvoteicon.lua")
+    AddCSLuaFile("mapvote_includes/vguilogic_smapvoteicon.lua")
+end
+
 -- https://github.com/CFC-Servers/map_vote/blob/5e6f3bf828dcfc17c9bfd3ad6a460e5ea0670ed5/lua/mapvote/server/modules/rtv.lua#L4
 hook.Add("InitPostEntity", "RemoveULXVotemap", function()
     if SERVER then
@@ -10,7 +36,7 @@ hook.Add("InitPostEntity", "RemoveULXVotemap", function()
         ULib.removeSayCommand("!votemap")
     end
 
-    include("autorun/shared/ulx_mapvote.lua")
+    include("mapvote_includes/ulx_mapvote.lua")
 end)
 
 local debugvgui = false
@@ -27,6 +53,8 @@ end
 if SERVER then
     MapVote = {
         IsInProgress = false,
+        IsVoteDeferred = false,
+        QueuedVoteTime = 1,
         DefaultDuration = 3630,
         CurrentEndDate = 0,
         Config = {
@@ -38,11 +66,23 @@ if SERVER then
         VoteCancelRateLimit = 0.1,
         VoteCancelRatio = 0.75,
         PlayerVotes = {},
-        PlayerSkipVotes = {}
+        PlayerSkipVotes = {},
+        TrackingTables = {}
     }
 
     SetGlobal3("Int", "MapVote_VoteCancelRatio", MapVote.VoteCancelRatio)
+    ErrorNoHalt("you should finish the defer vote function")
+    function MapVote.DeferVote(time) -- this is used when a vote is started in the middle of something important, like duels. it will then be started when everything is in order using mapvote.releasequeue()
+        MapVote.IsVoteDeferred = true
+        MapVote.DeferredVoteTime = time
+    end
+
+    function MapVote.ReleaseQueue()
+        MapVote.StartVote(MapVote.DeferredVoteTime)
+    end
+
     function MapVote.StartVote(time)
+        MapVote.MakeModifierConvars()
         MapVote.ResetVotes()
         local TimeString = os.date("%H:%M:%S", os.time())
         print("MapVote: Starting at " .. CurTime() .. ", " .. TimeString)
@@ -96,6 +136,52 @@ if SERVER then
         ["Johny"] = "test_hardware"
     }
     --]]
+    --[[
+    [1] = {
+        ["Title"] = "Gamemode",
+        ["SubChoices"] = {"Clan arena", "Capture the flag", "King of the Hill"},
+        ["Voters"] = {},
+    },
+    [2] = {
+        ["Title"] = "Branch",
+        ["SubChoices"] = {"Test"},
+        ["Voters"] = {}
+    }
+    --]]
+    function MapVote.GetSubChoiceModifierName(SubChoiceName)
+        for _, tbl in ipairs(Modifiers) do
+            local Title = tbl["Title"]
+            if tbl["SubChoices"][SubChoiceName] then return Title end
+        end
+    end
+
+    function MapVote.GetModifierPrefixed(modifiername)
+        return "mapvote_modifiers_" .. modifiername
+    end
+
+    function MapVote.MakeModifierConvars()
+        for _, tbl in ipairs(Modifiers) do
+            local title = tbl["Title"]
+            CreateConVar(MapVote.GetModifierPrefixed(title), "", FCVAR_ARCHIVE + FCVAR_REPLICATED, "Mapvote modifier convar")
+        end
+    end
+
+    function MapVote.GetWinningSubChoice(modifiername)
+        local counts = {}
+        for _, tbl in pairs(MapVote.TrackingTables.ModifierVotes) do
+            local VotedForSubChoice = tbl[modifiername]
+            if VotedForSubChoice then counts[VotedForSubChoice] = (counts[VotedForSubChoice] or 0) + 1 end
+        end
+
+        local HighestSubChoice, HighestSubChoiceCount = nil, -1
+        for subchoicename, count in pairs(counts) do
+            if count > HighestSubChoiceCount then --
+                HighestSubChoice, HighestSubChoiceCount = subchoicename, count
+            end
+        end
+        return HighestSubChoice
+    end
+
     function MapVote.GetWinningMap() -- this is inefficient (but it doesn't really matter)
         local VoterList = VoterTestTable or MapVote.GetVoterList()
         if table.Count(VoterList) == 0 then
@@ -136,6 +222,7 @@ if SERVER then
         MapVote.PlayerSkipVotes = {}
         MapVote.PlayerVotes = {}
         MapVote.PlayerSkipVotes = {}
+        MapVote.TrackingTables = {}
     end
 
     util.AddNetworkString("MapVote_VoteEnded")
@@ -158,6 +245,15 @@ if SERVER then
         if CanceledMessage then --
             PrintMessage(HUD_PRINTTALK, CanceledMessage)
             return
+        end
+
+        for _, tbl in ipairs(Modifiers) do
+            local modifiername = tbl["Title"]
+            local WinningSubChoice = MapVote.GetWinningSubChoice(modifiername) or ""
+            local SubChoiceToInternalName = tbl["SubChoices"][WinningSubChoice]
+            print("MapVote: Winning subchoice for modifier " .. modifiername .. ": " .. WinningSubChoice .. ", Internal name: " .. (SubChoiceToInternalName or ""))
+            local Prefixed = MapVote.GetModifierPrefixed(modifiername)
+            RunConsoleCommand(Prefixed, SubChoiceToInternalName)
         end
         --RunConsoleCommand("changelevel" .. RandomWinningMap)
     end
@@ -258,7 +354,58 @@ if SERVER then
         return
     end)
 
-    local MapVoteRateLimit = include("autorun/shared/vguilogic_smapvoteicon.lua")
+    MapVote.TrackingTables.ModifierVotes = {}
+    local ModifierVoteTimes = {}
+    local ModifierRateLimit = 0.1 -- this should really just be a shared rate limit
+    util.AddNetworkString("MapVote_VoteForModifier")
+    util.AddNetworkString("MapVote_VoteForModifier_Announcement")
+    net.Receive("MapVote_VoteForModifier", function(_, ply)
+        ModifierVoteTimes[ply] = ModifierVoteTimes[ply] or 0
+        if ModifierVoteTimes[ply] + ModifierRateLimit > CurTime() then
+            print("MapVote: " .. ply:Nick() .. " modifier vote rate limited")
+            return
+        end
+
+        MapVote.TrackingTables.ModifierVotes = MapVote.TrackingTables.ModifierVotes or {}
+        MapVote.TrackingTables.ModifierVotes[ply] = MapVote.TrackingTables.ModifierVotes[ply] or {}
+        --
+        local ModifierTitle = net.ReadString()
+        local VotedForSubChoice = net.ReadString()
+        local LastSubChoiceVote = MapVote.TrackingTables.ModifierVotes[ply][ModifierTitle]
+        MapVote.TrackingTables.ModifierVotes[ply][ModifierTitle] = (LastSubChoiceVote ~= VotedForSubChoice and VotedForSubChoice) or nil
+        local function GetVoteCount(SubChoice)
+            PrintTable(MapVote.TrackingTables.ModifierVotes)
+            local count = 0
+            for _, tbl in pairs(MapVote.TrackingTables.ModifierVotes) do
+                if tbl[ModifierTitle] == SubChoice then count = count + 1 end
+                --[[
+                for SubChoiceName, _ in pairs(tbl) do
+                    if SubChoiceName ~= SubChoice then continue end
+                    count = count + 1
+                end
+                --]]
+            end
+            return count
+        end
+
+        -- need to make an init for this later
+        local function SendAnnouncement(SubChoice)
+            net.Start("MapVote_VoteForModifier_Announcement")
+            print(ModifierTitle, SubChoice, GetVoteCount(SubChoice))
+            net.WriteString(ModifierTitle)
+            net.WriteString(SubChoice)
+            net.WriteUInt(GetVoteCount(SubChoice), 8)
+            net.Broadcast()
+        end
+
+        if LastSubChoiceVote then -- the old vote was changed, so send an update annoucnement
+            SendAnnouncement(LastSubChoiceVote)
+        end
+
+        print(VotedForSubChoice, "hi")
+        SendAnnouncement(VotedForSubChoice)
+    end)
+
     util.AddNetworkString("rv_mapvote_vote_map")
     local PlayerVoteTimes = {}
     net.Receive("rv_mapvote_vote_map", function(_, ply)
@@ -320,7 +467,7 @@ elseif CLIENT then
     end
 
     --[[-------------------------------------------------------
-        NET STUFF
+        CL NET STUFF
     ---------------------------------------------------------]]
     local PREFIX_NUM_CHARS = string.len("MapVote_")
     hook.Add("Global3VarChanged", "ConfigNetworking", function(VarType, VarIndex, VarNewValue)
@@ -328,6 +475,15 @@ elseif CLIENT then
         local subbed = string.sub(VarIndex, PREFIX_NUM_CHARS + 1)
         print("yepp", subbed, "HI")
         MapVote[subbed] = tonumber(VarNewValue) -- should tonumber this with an if statement probably
+    end)
+
+    local MapVoteModifiersTable = {}
+    net.Receive("MapVote_VoteForModifier_Announcement", function(_, _)
+        local ModifierTitle = net.ReadString()
+        local SubChoiceName = net.ReadString()
+        local SubChoiceNameVoteCount = net.ReadUInt(7)
+        MapVoteModifiersTable[ModifierTitle] = MapVoteModifiersTable[ModifierTitle] or {}
+        MapVoteModifiersTable[ModifierTitle][SubChoiceName] = SubChoiceNameVoteCount
     end)
 
     local MapVoteWinnersTable = {}
@@ -608,12 +764,12 @@ elseif CLIENT then
 
     MapVote.PlayerCount = player.GetCount()
     gameevent.Listen("player_disconnect")
-    gameevent.Listen("player_connect")
     hook.Add("player_disconnect", "UpdateCheckboxes", function()
         MapVote.PlayerCount = MapVote.PlayerCount - 1
         MapVote.MakeCheckBoxes(MapVote.BottomHeader)
     end)
 
+    gameevent.Listen("player_activate")
     hook.Add("player_activate", "UpdateCheckboxes", function()
         MapVote.PlayerCount = MapVote.PlayerCount + 1
         MapVote.MakeCheckBoxes(MapVote.BottomHeader)
@@ -729,35 +885,95 @@ elseif CLIENT then
         local ModifierPanel = vgui.Create("DPanel", OuterPanel)
         ModifierPanel:Dock(LEFT)
         ModifierPanel:SetWide(ModifiersPanelWidth)
+        ModifierPanel:SetTall(OuterPanel:GetTall())
+        local ModifierPanelDockMarginHoriz = ModifierPanel:GetWide() * 0.05
+        local ModifierPanelDockMarginVert = ModifierPanel:GetTall() * 0.01
+        local ModifierOutlineWidth = 7
+        ModifierPanel:DockPadding(ModifierPanelDockMarginHoriz, ModifierPanelDockMarginVert + ModifierOutlineWidth, ModifierPanelDockMarginHoriz, ModifierPanelDockMarginVert + ModifierOutlineWidth)
         function ModifierPanel.Paint(_, w, h)
             surface.SetDrawColor(color_cod_light_black)
             surface.DrawRect(0, 0, w, h)
             surface.SetDrawColor(color_cod_lighter_black)
-            surface.DrawOutlinedRect(0, 0, w, h, 7)
+            surface.DrawOutlinedRect(0, 0, w, h, ModifierOutlineWidth)
         end
 
-        local Modifiers = {
-            [1] = {
-                ["Title"] = "Gamemode",
-                ["SubChoices"] = {"Clan arena", "Clan arena", "Clan arena"},
-                ["Voters"] = {},
-            },
-            [2] = {
-                ["Title"] = "Branch",
-                ["SubChoices"] = {"Test"},
-                ["Voters"] = {}
-            }
-        }
-
-        local ModifierHeaders = {}
+        --local ModifierHeaders = {}
+        local SubChoiceSpacerPanelSize = ScrW() * 0.005
+        --local ModifierTitleTextMargin = ScrW() * 0.01
+        local VoterTextMargin = ScrW() * 0.006
+        local SubChoiceTextMargin = ScrW() * 0.005
+        local ModifierFontSize = 18
+        local HeaderMargin = ScrH() * 0.005
         for _, tbl in ipairs(Modifiers) do
-            local Modifiers = tbl["Title"]
+            local ModifierTitle = tbl["Title"] or "N/A"
             local SubChoices = tbl["SubChoices"]
             local ModifierHeader = vgui.Create("DPanel", ModifierPanel)
-            ModifierHeader.SubChoices = {}
-            for _, SubChoice in ipairs(SubChoices) do
-                --local SubChoiceRect = vgui.Create()
-                ModifierHeader.SubChoices[#ModifierHeader.SubChoices + 1] = SubChoiceRect
+            ModifierHeader:DockMargin(0, 0, 0, ModifierPanelDockMarginVert)
+            ModifierHeader:Dock(TOP)
+            ModifierHeader:SetWide(ModifierPanel:GetWide() - ModifierPanelDockMarginHoriz)
+            local TotalSubChoiceTextSize = 0
+            surface.SetFont(MapVote.iconFont(ModifierFontSize))
+            for SubChoice, _ in ipairs(SubChoices) do
+                local TextW, _ = surface.GetTextSize(SubChoice)
+                print(SubChoice, "WAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAa...")
+                TotalSubChoiceTextSize = TotalSubChoiceTextSize + TextW
+            end
+
+            local SubChoiceMargin = ScrH() * 0.005
+            print(TotalSubChoiceTextSize, "daaaaaaaaa")
+            --local RowCount = CalculateRowCount(TotalSubChoiceTextSize + SubChoiceRowGap + SubChoiceSpacerPanelSize, ModifierHeader:GetWide(), #SubChoices)
+            --local SubChoiceHeight = SixtyFour * 0.5
+            --local SubChoiceGridHeight = RowCount * SubChoiceHeight + (RowCount - 1) * SubChoiceRowGap + SubChoiceRowGap
+            --ModifierHeader:SetTall(SixtyFour + SubChoiceGridHeight + HeaderMargin)
+            --ModifierHeader.SubChoicePanels = {}
+            local ModifierHeaderHeight = SixtyFour * 0.5
+            function ModifierHeader.Paint(_, w, h)
+                surface.SetDrawColor(color_black)
+                surface.DrawRect(0, 0, w, ModifierHeaderHeight)
+                surface.SetDrawColor(color_cod_lighter_black)
+                surface.DrawRect(0, 0, w, h)
+                draw.SimpleText(ModifierTitle, MapVote.iconFont(25), SubChoiceTextMargin * 0.5, ModifierHeaderHeight - h * 0.03, color_white, TEXT_ALIGN_LEFT, TEXT_ALIGN_BOTTOM)
+            end
+
+            local SubChoiceGrid = vgui.Create("SGrid", ModifierHeader)
+            SubChoiceGrid:SetY(ModifierHeaderHeight + HeaderMargin)
+            SubChoiceGrid:SetWide(ModifierHeader:GetWide())
+            --SubChoiceGrid:SetOverallAlignment(SGRID_ALIGN_LEFT)
+            function SubChoiceGrid.Paint()
+            end
+
+            for SubChoiceTitle, _ in pairs(SubChoices) do
+                local SubChoiceRect = vgui.Create("DPanel", SubChoiceGrid)
+                local SpacerPanel = vgui.Create("DPanel", SubChoiceGrid)
+                surface.SetFont(MapVote.iconFont(ModifierFontSize))
+                local TextW, _ = surface.GetTextSize(SubChoiceTitle .. " - " .. "00")
+                SubChoiceRect:SetWide(TextW + SubChoiceTextMargin + VoterTextMargin)
+                SpacerPanel:SetWide(SubChoiceSpacerPanelSize)
+                function SpacerPanel.Paint()
+                end
+
+                SubChoiceRect.SubChoiceTitle = SubChoiceTitle
+                function SubChoiceRect.Paint(self, w, h)
+                    surface.SetDrawColor(color_cod_black)
+                    surface.DrawRect(0, 0, w, h)
+                    local title = self.SubChoiceTitle
+                    local VoteCount = (MapVoteModifiersTable[ModifierTitle] and MapVoteModifiersTable[ModifierTitle][SubChoiceTitle]) or 0
+                    draw.SimpleText(title .. " - " .. VoteCount, MapVote.iconFont(ModifierFontSize), SubChoiceTextMargin, h * 0.5, color_white, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+                end
+
+                function SubChoiceRect.OnMousePressed(self, keyCode)
+                    if keyCode ~= MOUSE_LEFT then return end
+                    print("hi i was clicked")
+                    net.Start("MapVote_VoteForModifier")
+                    net.WriteString(ModifierTitle)
+                    net.WriteString(self.SubChoiceTitle)
+                    net.SendToServer()
+                end
+
+                --ModifierHeader.SubChoicePanels[#ModifierHeader.SubChoicePanels + 1] = SubChoiceRect
+                SubChoiceGrid:AddItem(SubChoiceRect)
+                SubChoiceGrid:AddItem(SpacerPanel)
+                ModifierHeader:SetTall(ModifierHeaderHeight + SubChoiceGrid:GetTall() + HeaderMargin + SubChoiceMargin)
             end
         end
 

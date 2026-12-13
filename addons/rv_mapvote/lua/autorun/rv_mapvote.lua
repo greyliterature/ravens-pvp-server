@@ -311,7 +311,7 @@ if SERVER then
             for SubChoice, _ in pairs(SubChoices) do
                 net.WriteString(ModifierTitle)
                 net.WriteString(SubChoice)
-                net.WriteUInt(GetSubChoiceVoteCount(ModifierTitle, SubChoice), 8)
+                net.WriteUInt(MapVote.GetSubChoiceVoteCount(ModifierTitle, SubChoice), 8)
             end
         end
 
@@ -416,10 +416,10 @@ if SERVER then
         -- need to make an init for this later
         local function SendAnnouncement(SubChoice)
             net.Start("MapVote_VoteForModifier_Announcement")
-            print(ModifierTitle, SubChoice, GetSubChoiceVoteCount(ModifierTitle, SubChoice))
+            print(ModifierTitle, SubChoice, MapVote.GetSubChoiceVoteCount(ModifierTitle, SubChoice))
             net.WriteString(ModifierTitle)
             net.WriteString(SubChoice)
-            net.WriteUInt(GetSubChoiceVoteCount(ModifierTitle, SubChoice), 8)
+            net.WriteUInt(MapVote.GetSubChoiceVoteCount(ModifierTitle, SubChoice), 8)
             net.Broadcast()
         end
 

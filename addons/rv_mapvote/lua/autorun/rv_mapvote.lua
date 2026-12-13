@@ -301,12 +301,43 @@ if SERVER then
         net.Send(ply)
     end
 
+    util.AddNetworkString("MapVote_SendModifierVotes")
+    function MapVote.SendModifierVotes(ply)
+        net.Start("MapVote_SendModifierVotes")
+        for ModifierTitle, tbl in ipairs(Modifiers) do
+            local SubChoices = tbl["SubChoices"]
+            local NumSubChoices = #SubChoices
+            net.WriteUInt(NumSubChoices, 7)
+            for SubChoice, _ in pairs(SubChoices) do
+                net.WriteString(ModifierTitle)
+                net.WriteString(SubChoice)
+                net.WriteUInt(GetSubChoiceVoteCount(ModifierTitle, SubChoice), 8)
+            end
+        end
+
+        net.Send(ply)
+    end
+
+    net.Receive("MapVote_SendModifierVotes", function(_, _)
+        local NumModifiers = #Modifiers
+        for i = 1, #NumModifiers do
+            local NumSubChoices = net.ReadUInt(7)
+            for j = 1, #NumSubChoices do
+                local ModifierTitle = net.ReadString()
+                local SubChoiceName = net.ReadString()
+                local SubChoiceNameVoteCount = net.ReadUInt(8)
+                MapVoteModifiersTable[ModifierTitle] = MapVoteModifiersTable[ModifierTitle] or {}
+                MapVoteModifiersTable[ModifierTitle][SubChoiceName] = SubChoiceNameVoteCount
+            end
+        end
+    end)
+
     hook.Add("InitPostEntityStarted", "SendMapVoteToNewPlayers", function(ply, _)
         if MapVote.IsInProgress == true then
             MapVote.SendMapList(ply)
             MapVote.SendVoteStatus(ply)
             MapVote.SendCancellers(ply)
-            return
+            MapVote.SendModifierVotes(ply)
         end
     end)
 
@@ -354,6 +385,15 @@ if SERVER then
         return
     end)
 
+    function MapVote.GetSubChoiceVoteCount(ModifierTitle, SubChoice)
+        PrintTable(MapVote.TrackingTables.ModifierVotes)
+        local count = 0
+        for _, tbl in pairs(MapVote.TrackingTables.ModifierVotes) do
+            if tbl[ModifierTitle] == SubChoice then count = count + 1 end
+        end
+        return count
+    end
+
     MapVote.TrackingTables.ModifierVotes = {}
     local ModifierVoteTimes = {}
     local ModifierRateLimit = 0.1 -- this should really just be a shared rate limit
@@ -373,28 +413,13 @@ if SERVER then
         local VotedForSubChoice = net.ReadString()
         local LastSubChoiceVote = MapVote.TrackingTables.ModifierVotes[ply][ModifierTitle]
         MapVote.TrackingTables.ModifierVotes[ply][ModifierTitle] = (LastSubChoiceVote ~= VotedForSubChoice and VotedForSubChoice) or nil
-        local function GetVoteCount(SubChoice)
-            PrintTable(MapVote.TrackingTables.ModifierVotes)
-            local count = 0
-            for _, tbl in pairs(MapVote.TrackingTables.ModifierVotes) do
-                if tbl[ModifierTitle] == SubChoice then count = count + 1 end
-                --[[
-                for SubChoiceName, _ in pairs(tbl) do
-                    if SubChoiceName ~= SubChoice then continue end
-                    count = count + 1
-                end
-                --]]
-            end
-            return count
-        end
-
         -- need to make an init for this later
         local function SendAnnouncement(SubChoice)
             net.Start("MapVote_VoteForModifier_Announcement")
-            print(ModifierTitle, SubChoice, GetVoteCount(SubChoice))
+            print(ModifierTitle, SubChoice, GetSubChoiceVoteCount(ModifierTitle, SubChoice))
             net.WriteString(ModifierTitle)
             net.WriteString(SubChoice)
-            net.WriteUInt(GetVoteCount(SubChoice), 8)
+            net.WriteUInt(GetSubChoiceVoteCount(ModifierTitle, SubChoice), 8)
             net.Broadcast()
         end
 

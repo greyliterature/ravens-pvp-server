@@ -495,6 +495,7 @@ elseif CLIENT then
         MapVote.CategoryVotes = {}
         MapVote.MapDict = {}
         MapVoteWinnersTable = {}
+        MapVoteModifiersTable = {}
         print("HI!!!")
         MapVote.OpenMenu(EndDate)
         hook.Run("MapVote_VoteStarted")

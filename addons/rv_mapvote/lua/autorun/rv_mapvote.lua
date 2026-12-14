@@ -108,6 +108,13 @@ if SERVER then
         MapVote.StartVote(MapVote.DeferredVoteTime)
     end
 
+    local function AutoVoteNone(ply)
+        for _, tbl in ipairs(Modifiers) do
+            local ModifierTitle = tbl["Title"]
+            MapVote.SetPlayerVotedForModifier(ply, ModifierTitle, "None")
+        end
+    end
+
     function MapVote.StartVote(time)
         local ShouldDeferVote = hook.Run("MapVote_ShouldDeferVote")
         if ShouldDeferVote == true then
@@ -115,8 +122,13 @@ if SERVER then
             return
         end
 
+        --
         MapVote.IsVoteDeferred = nil
         MapVote.ResetVotes()
+        for _, ply in player.Iterator() do
+            AutoVoteNone(ply)
+        end
+
         local TimeString = os.date("%H:%M:%S", os.time())
         print("MapVote: Starting at " .. CurTime() .. ", " .. TimeString)
         time = time or MapVote.DefaultDuration
@@ -410,11 +422,14 @@ if SERVER then
         net.WriteBool((RemoveVote == true and true) or false)
         --
         net.Send(ply)
+        print("Networked " .. ModifierTitle .. ", " .. SubChoiceTitle .. " to" .. ply:Nick() .. ", remove vote: " .. tostring(RemoveVote))
     end
 
     MapVote.TrackingTables.ModifierVotes = {}
     local ModifierVoteTimes = {}
-    local function SetPlayerVotedForModifier(ply, ModifierTitle, SubChoiceTitle)
+    function MapVote.SetPlayerVotedForModifier(ply, ModifierTitle, SubChoiceTitle)
+        MapVote.TrackingTables.ModifierVotes[ply] = MapVote.TrackingTables.ModifierVotes[ply] or {}
+        --
         local LastModifierTitleVote, _ = next(MapVote.TrackingTables.ModifierVotes[ply])
         local LastSubChoiceVote = MapVote.TrackingTables.ModifierVotes[ply][ModifierTitle]
         local RemoveOrKeepVote = (LastSubChoiceVote ~= SubChoiceTitle and SubChoiceTitle) or nil
@@ -437,7 +452,6 @@ if SERVER then
         end
 
         ModifierVoteTimes[ply] = CurTime()
-        MapVote.TrackingTables.ModifierVotes[ply] = MapVote.TrackingTables.ModifierVotes[ply] or {}
         --
         local ModifierTitle = net.ReadString()
         local VotedForSubChoice = net.ReadString()
@@ -450,7 +464,7 @@ if SERVER then
         end
 
         if IsValidModifier == false then return end
-        SetPlayerVotedForModifier(ply, ModifierTitle, VotedForSubChoice)
+        MapVote.SetPlayerVotedForModifier(ply, ModifierTitle, VotedForSubChoice)
     end)
 
     util.AddNetworkString("rv_mapvote_vote_map")
@@ -514,9 +528,17 @@ elseif CLIENT then
         MapVote[subbed] = tonumber(VarNewValue) -- should tonumber this with an if statement probably
     end)
 
+    local function AutoVoteNoneModifier()
+        for _, tbl in ipairs(Modifiers) do
+            local ModifierTitle = tbl["Title"]
+            MapVote.TrackingTables.MyModifierVotes[ModifierTitle] = "None"
+        end
+    end
+
     local EndDate = 0
     function MapVote.StartVote()
         MapVote.ResetVotes()
+        AutoVoteNoneModifier()
         MapVote.OpenMenu(EndDate)
         hook.Run("MapVote_VoteStarted")
     end
@@ -859,7 +881,6 @@ elseif CLIENT then
         local VotedForModifier = net.ReadString()
         local VotedForSubChoice = net.ReadString()
         local RemoveVote = net.ReadBool()
-        print(RemoveVote)
         MapVote.TrackingTables.MyModifierVotes[VotedForModifier] = (RemoveVote == false and VotedForSubChoice) or nil
         PrintTable(MapVote.TrackingTables.MyModifierVotes)
         print("wa")

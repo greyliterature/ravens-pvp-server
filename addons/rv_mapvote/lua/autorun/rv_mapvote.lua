@@ -1,4 +1,31 @@
-local MapVoteRateLimit = nil
+----
+-- https://github.com/CFC-Servers/map_vote/blob/5e6f3bf828dcfc17c9bfd3ad6a460e5ea0670ed5/lua/mapvote/server/modules/rtv.lua#L4
+if SERVER then AddCSLuaFile("mapvote_includes/ulx_mapvote.lua") end
+hook.Add("InitPostEntity", "RemoveULXVotemap", function()
+    if SERVER then
+        if not ULib or not ulx then return end
+        for k, v in pairs(ulx.cmdsByCategory["Voting"]) do
+            if v.cmd == "ulx votemap" then ulx.cmdsByCategory["Voting"][k] = nil end
+        end
+
+        ULib.removeSayCommand("!votemap")
+    end
+
+    include("mapvote_includes/ulx_mapvote.lua")
+end)
+
+----
+local debugvgui = false
+--
+local mapvote_colortable = nil
+if CLIENT and debugvgui == true then
+    mapvote_colortable = {}
+    mapvote_colortable.color_red = Color(255, 0, 0)
+    mapvote_colortable.color_blue = Color(0, 0, 255)
+    mapvote_colortable.color_yellow = Color(255, 255, 0)
+    mapvote_colortable.color_transparentishpurple = Color(255, 0, 255, 0)
+end
+
 -- not much reason to put this in another file right now
 local Modifiers = {
     [1] = {
@@ -20,37 +47,6 @@ local Modifiers = {
 }
 
 if SERVER then
-    AddCSLuaFile("mapvote_includes/ulx_mapvote.lua")
-    MapVoteRateLimit = include("mapvote_includes/vguilogic_smapvoteicon.lua")
-    AddCSLuaFile("mapvote_includes/vguilogic_smapvoteicon.lua")
-end
-
--- https://github.com/CFC-Servers/map_vote/blob/5e6f3bf828dcfc17c9bfd3ad6a460e5ea0670ed5/lua/mapvote/server/modules/rtv.lua#L4
-hook.Add("InitPostEntity", "RemoveULXVotemap", function()
-    if SERVER then
-        if not ULib or not ulx then return end
-        for k, v in pairs(ulx.cmdsByCategory["Voting"]) do
-            if v.cmd == "ulx votemap" then ulx.cmdsByCategory["Voting"][k] = nil end
-        end
-
-        ULib.removeSayCommand("!votemap")
-    end
-
-    include("mapvote_includes/ulx_mapvote.lua")
-end)
-
-local debugvgui = false
---
-local mapvote_colortable = nil
-if CLIENT and debugvgui == true then
-    mapvote_colortable = {}
-    mapvote_colortable.color_red = Color(255, 0, 0)
-    mapvote_colortable.color_blue = Color(0, 0, 255)
-    mapvote_colortable.color_yellow = Color(255, 255, 0)
-    mapvote_colortable.color_transparentishpurple = Color(255, 0, 255, 0)
-end
-
-if SERVER then
     MapVote = {
         IsInProgress = false,
         IsVoteDeferred = false,
@@ -63,14 +59,17 @@ if SERVER then
             }
         },
         AutoRTVTime = 3630,
-        VoteCancelRateLimit = 0.1,
+        UniversalRateLimit = 0.1,
         VoteCancelRatio = 0.75,
-        PlayerVotes = {},
-        PlayerSkipVotes = {},
-        TrackingTables = {}
+        TrackingTables = {
+                        PlayerVotes = {},
+
+            PlayerSkipVotes = {},
+        }
     }
 
-    SetGlobal3("Int", "MapVote_VoteCancelRatio", MapVote.VoteCancelRatio)
+    SetGlobal3("Float", "MapVote_VoteCancelRatio", MapVote.VoteCancelRatio)
+    SetGlobal3("Float", "MapVote_UniversalRateLimit", MapVote.UniversalRateLimit)
     ErrorNoHalt("you should finish the defer vote function")
     function MapVote.DeferVote(time) -- this is used when a vote is started in the middle of something important, like duels. it will then be started when everything is in order using mapvote.releasequeue()
         MapVote.IsVoteDeferred = true
@@ -242,9 +241,6 @@ if SERVER then
     end
 
     function MapVote.ResetVotes()
-        MapVote.PlayerSkipVotes = {}
-        MapVote.PlayerVotes = {}
-        MapVote.PlayerSkipVotes = {}
         MapVote.TrackingTables = {}
         MapVote.ResetGlobal3Vars()
     end
@@ -331,7 +327,7 @@ if SERVER then
     util.AddNetworkString("MapVote_SendCancellers")
     function MapVote.SendCancellers(ply)
         net.Start("MapVote_SendCancellers")
-        net.WriteUInt(table.Count(MapVote.PlayerSkipVotes), MAX_PLAYER_BITS)
+        net.WriteUInt(table.Count(MapVote.TrackingTables.PlayerSkipVotes), MAX_PLAYER_BITS)
         net.Send(ply)
     end
 
@@ -421,11 +417,10 @@ if SERVER then
 
     MapVote.TrackingTables.ModifierVotes = {}
     local ModifierVoteTimes = {}
-    local ModifierRateLimit = 0.1 -- this should really just be a shared rate limit
     util.AddNetworkString("MapVote_VoteForModifier")
     net.Receive("MapVote_VoteForModifier", function(_, ply)
         ModifierVoteTimes[ply] = ModifierVoteTimes[ply] or 0
-        if ModifierVoteTimes[ply] + ModifierRateLimit > CurTime() then
+        if ModifierVoteTimes[ply] + MapVote.UniversalRateLimit > CurTime() then
             print("MapVote: " .. ply:Nick() .. " modifier vote rate limited")
             return
         end
@@ -450,7 +445,7 @@ if SERVER then
     local PlayerVoteTimes = {}
     net.Receive("rv_mapvote_vote_map", function(_, ply)
         PlayerVoteTimes[ply] = PlayerVoteTimes[ply] or 0
-        if PlayerVoteTimes[ply] + MapVoteRateLimit > CurTime() then
+        if PlayerVoteTimes[ply] + MapVote.UniversalRateLimit > CurTime() then
             print("MapVote: " .. ply:Nick() .. " vote rate limited")
             return
         end
@@ -466,15 +461,15 @@ if SERVER then
     net.Receive("MapVote_VoteToCancel", function(_, ply)
         if not MapVote.IsInProgress then return end
         PlayerSkipVotesRateLimitTracking[ply] = PlayerSkipVotesRateLimitTracking[ply] or 0
-        if MapVote.VoteCancelRateLimit + PlayerSkipVotesRateLimitTracking[ply] > CurTime() then return end
+        if MapVote.UniversalRateLimit + PlayerSkipVotesRateLimitTracking[ply] > CurTime() then return end
         PlayerSkipVotesRateLimitTracking[ply] = CurTime()
-        MapVote.PlayerSkipVotes[ply] = (MapVote.PlayerSkipVotes[ply] == nil and true) or nil -- toggle their cancel
-        print("MapVote: " .. ply:Nick() .. ((MapVote.PlayerSkipVotes[ply] == nil and " un") or " ") .. "voted to cancel the vote")
-        if table.Count(MapVote.PlayerSkipVotes) > MapVote.VoteCancelRatio * player.GetCount() then --
-            MapVote.FinishVote("Map vote finished because " .. table.Count(MapVote.PlayerSkipVotes) .. " players voted to cancel")
+        MapVote.TrackingTables.PlayerSkipVotes[ply] = (MapVote.TrackingTables.PlayerSkipVotes[ply] == nil and true) or nil -- toggle their cancel
+        print("MapVote: " .. ply:Nick() .. ((MapVote.TrackingTables.PlayerSkipVotes[ply] == nil and " un") or " ") .. "voted to cancel the vote")
+        if table.Count(MapVote.TrackingTables.PlayerSkipVotes) > GetGlobal3("MapVote_VoteCancelRatio", 0.75) * player.GetCount() then --
+            MapVote.FinishVote("Map vote finished because " .. table.Count(MapVote.TrackingTables.PlayerSkipVotes) .. " players voted to cancel")
         end
 
-        SetGlobal3("Int", "MapVote_NumberOfCancellers", (MapVote.PlayerSkipVotes[ply] and 1) or 0)
+        SetGlobal3("Int", "MapVote_NumberOfCancellers", (MapVote.TrackingTables.PlayerSkipVotes[ply] and 1) or 0)
     end)
 elseif CLIENT then
     if MapVote and IsValid(MapVote.Panel) then -- for autorefresh
@@ -483,7 +478,6 @@ elseif CLIENT then
 
     MapVote = {
         NumberOfCancellers = 0,
-        VoteCancelRatio = 0.75, -- this should be shared or global3
     }
 
     --[[-------------------------------------------------------
@@ -560,19 +554,18 @@ elseif CLIENT then
         end
     end)
 
-    MapVote.PlayerVotes = {}
     local KeyDictToArray = nil
     --local MapToPanels = {}
     hook.Add("MapVote_PlayerVotedForMap", "TrackVoterTable", function(ply, RemoveVote, MapName, panelobject)
-        MapVote.PlayerVotes[MapName] = MapVote.PlayerVotes[MapVote] or {}
-        for map, tbl in pairs(MapVote.PlayerVotes) do -- clear the player's other votes, inefficient maybe, but works
+        MapVote.TrackingTables.PlayerVotes[MapName] = MapVote.TrackingTables.PlayerVotes[MapVote] or {}
+        for map, tbl in pairs(MapVote.TrackingTables.PlayerVotes) do -- clear the player's other votes, inefficient maybe, but works
             tbl[ply] = nil
         end
 
-        MapVote.PlayerVotes[MapName][ply] = (RemoveVote == false and true) or nil
+        MapVote.TrackingTables.PlayerVotes[MapName][ply] = (RemoveVote == false and true) or nil
         ----
         MapVoteWinnersTable = {}
-        for mapname, tbl in pairs(MapVote.PlayerVotes) do
+        for mapname, tbl in pairs(MapVote.TrackingTables.PlayerVotes) do
             local Count = table.Count(tbl)
             if Count == 0 then continue end
             local NewIndex = table.insert(MapVoteWinnersTable, {})
@@ -722,7 +715,7 @@ elseif CLIENT then
     local TextMargin = ScrW() * 0.0105
     function MapVote.MakeCheckBoxes(parent, numcheckboxes)
         if not IsValid(parent) then return end
-        local NumPlayers = math.ceil(MapVote.PlayerCount * MapVote.VoteCancelRatio)
+        local NumPlayers = math.ceil(MapVote.PlayerCount * GetGlobal3("MapVote_VoteCancelRatio", 0.75))
         local CheckBoxesToMake = numcheckboxes or NumPlayers
         local CheckBoxSize = 32
         local CheckBoxSpacing = ScrW() * 0.0075
@@ -1262,8 +1255,7 @@ elseif CLIENT then
         end
 
         MapVote.BottomHeader = BottomHeader
-        print(math.ceil(player.GetCount() * MapVote.VoteCancelRatio))
-        MapVote.MakeCheckBoxes(BottomHeader, math.ceil(player.GetCount() * MapVote.VoteCancelRatio))
+        MapVote.MakeCheckBoxes(BottomHeader, math.ceil(player.GetCount() * GetGlobal3("MapVote_VoteCancelRatio", 0.75)))
         function ScreenPanel.OnKeyCodePressed(self, keyCode)
             if keyCode == KEY_SPACE then --
                 MapVote.VoteToCancel()

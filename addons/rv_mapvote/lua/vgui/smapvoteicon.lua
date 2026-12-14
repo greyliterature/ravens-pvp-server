@@ -104,14 +104,16 @@ net.Receive("MapVote_votemap_announcement", function(_, _)
     local MapName = net.ReadString()
     local ply = net.ReadPlayer()
     local MapPanels = MapToPanels[MapName]
-    for _, MapPanel in pairs(MapPanels) do
-        if not IsValid(MapPanel) then continue end
-        if RemoveVote == false then
-            print("vote")
-            MapPanel:VoteForMap(ply, true)
-        else
-            print("remove")
-            MapPanel:RemoveVoteForMap(ply, true)
+    if MapPanels then
+        for _, MapPanel in pairs(MapPanels) do
+            if not IsValid(MapPanel) then continue end
+            if RemoveVote == false then
+                print("vote")
+                MapPanel:VoteForMap(ply, true)
+            else
+                print("remove")
+                MapPanel:RemoveVoteForMap(ply, true)
+            end
         end
     end
 

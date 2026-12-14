@@ -328,28 +328,10 @@ if SERVER then
         net[(ply and "Send") or "Broadcast"](ply)
     end
 
-    util.AddNetworkString("MapVote_SendModifierVotes")
-    function MapVote.SendModifierVotes(ply)
-        net.Start("MapVote_SendModifierVotes")
-        for ModifierTitle, tbl in ipairs(Modifiers) do
-            local SubChoices = tbl["SubChoices"]
-            local NumSubChoices = #SubChoices
-            net.WriteUInt(NumSubChoices, 7)
-            for SubChoice, _ in pairs(SubChoices) do
-                net.WriteString(ModifierTitle)
-                net.WriteString(SubChoice)
-                net.WriteUInt(MapVote.GetSubChoiceVoteCount(ModifierTitle, SubChoice), 8)
-            end
-        end
-
-        net.Send(ply)
-    end
-
     hook.Add("InitPostEntityStarted", "SendMapVoteToNewPlayers", function(ply, _)
         if MapVote.IsInProgress == true then
             MapVote.SendMapList(ply)
             MapVote.SendVoteStatus(ply)
-            MapVote.SendModifierVotes(ply)
         end
     end)
 
@@ -477,7 +459,6 @@ elseif CLIENT then
             CategoryVotes = {},
             MapDict = {},
             MapVoteWinnersTable = {},
-            MapVoteModifiersTable = {},
         }
     }
 
@@ -532,20 +513,6 @@ elseif CLIENT then
     hook.Add("Global3VarChanged", "ConfigNetworking", function(VarType, VarIndex, VarNewValue)
         if VarIndex ~= "MapVote_NumberOfCancellers" then return end
         MapVote.UpdateCheckBoxes()
-    end)
-
-    net.Receive("MapVote_SendModifierVotes", function(_, _)
-        local NumModifiers = #Modifiers
-        for i = 1, #NumModifiers do
-            local NumSubChoices = net.ReadUInt(7)
-            for j = 1, #NumSubChoices do
-                local ModifierTitle = net.ReadString()
-                local SubChoiceName = net.ReadString()
-                local SubChoiceNameVoteCount = net.ReadUInt(8)
-                MapVoteModifiersTable[ModifierTitle] = MapVoteModifiersTable[ModifierTitle] or {}
-                MapVoteModifiersTable[ModifierTitle][SubChoiceName] = SubChoiceNameVoteCount
-            end
-        end
     end)
 
     local KeyDictToArray = nil

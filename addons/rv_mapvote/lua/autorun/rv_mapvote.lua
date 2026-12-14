@@ -321,9 +321,8 @@ if SERVER then
         net[(ply and "Send") or "Broadcast"](ply)
     end
 
-
     hook.Add("InitPostEntityStarted", "SendMapVoteToNewPlayers", function(ply, _)
-        if MapVote.IsInProgress == true then
+        if MapVote.IsInProgress == true then --
             MapVote.SendMapList(ply)
         end
     end)
@@ -1120,13 +1119,7 @@ elseif CLIENT then
 
                         local AlreadyFavorited = MyFavoritesDict[mapname]
                         local NewHeartImage = (not AlreadyFavorited and "icon16/heart_add.png") or "icon16/heart_delete.png"
-                        timer.Simple(0, function()
-                            if not IsValid(VoteIcon.Heart) then return end
-                            -- there has to be a better way to do this
-                            -- the heart is made in FirstThink, not on init, so this has to be delayed
-                            VoteIcon.Heart:SetImage(NewHeartImage)
-                        end)
-
+                        VoteIcon.QueuedHeartImage = NewHeartImage
                         function VoteIcon.OnHeartPress()
                             AlreadyFavorited = MyFavoritesDict[mapname]
                             if AlreadyFavorited == true then -- removing from favorites

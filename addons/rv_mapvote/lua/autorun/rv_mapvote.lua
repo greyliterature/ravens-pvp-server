@@ -1306,7 +1306,7 @@ elseif CLIENT then
 
                 ScrollCanvas:SetTall(math.max(VoteFrame:GetTall(), ScrollCanvas:GetTall() - self:GetExpandedSize()))
             end
-            return Dropdown
+            return Dropdown, Maps
         end
 
         local function MakeDropdowns()
@@ -1319,9 +1319,9 @@ elseif CLIENT then
                 local Title = tbl["Title"]
                 local Maps = tbl["Maps"]
                 -- Remove invalid maps (the categories are defined by the client technically, so there can be leftover invalid maps)
-                local Dropdown = MakeDropdown(Title, Maps)
+                local Dropdown, NewMaps = MakeDropdown(Title, Maps)
                 MapVote.DropDowns[Title] = Dropdown
-                local RowCount = CalculateRowCount(IconSize + RowGap, Dropdown:GetWide(), #Maps)
+                local RowCount = CalculateRowCount(IconSize + RowGap, Dropdown:GetWide(), #NewMaps)
                 local ExpandedSize = RowCount * IconSize + (RowCount - 1) * RowGap + RowGap
                 Dropdown:SetExpandedSize(ExpandedSize + RowGap)
             end

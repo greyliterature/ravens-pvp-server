@@ -303,6 +303,16 @@ if SERVER then
         return maps
     end
 
+    MapVote.MapDict = {}
+    function MapVote.GetMapDict()
+        if #MapVote.MapDict == 0 then
+            for _, map in ipairs(MapVote.GetMapList()) do
+                MapVote.MapDict[map] = true
+            end
+        end
+        return MapVote.MapDict
+    end
+
     util.AddNetworkString("MapVote_SendMapList")
     function MapVote.SendMapList(ply)
         local maps = MapVote.GetMapList()

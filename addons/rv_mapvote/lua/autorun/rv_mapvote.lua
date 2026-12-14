@@ -1173,10 +1173,7 @@ elseif CLIENT then
                     VoteIcons[#VoteIcons + 1] = VoteIcon
                     if MapVote.TrackingTables.PlayerVotes[mapname] then --
                         local votertbl = KeyDictToArray(MapVote.TrackingTables.PlayerVotes[mapname])
-                        timer.Simple(0, function()
-                            -- why a 0 timer?
-                            VoteIcon:SetVoters(votertbl)
-                        end)
+                        VoteIcon.QueuedVoters = votertbl
                     end
 
                     local AlreadyFavorited = MyFavoritesDict[mapname]

@@ -315,7 +315,7 @@ function GetGlobal3(VarIndex, Fallback) -- the type probably doesn't matter to e
         if tbl == nil then return Fallback end
         return tbl
     elseif SERVER then
-        if tbl[1] == nil then return Fallback end
+        if not tbl or tbl[1] == nil then return Fallback end
         return _G["SetGlobal3Vars"][VarIndex][1]
     end
 end
@@ -355,7 +355,6 @@ if SERVER then
     hook.Add("InitPostEntityStarted", "InitGlobal3OnIPE", function(ply)
         net.Start("InitGlobal3Vars")
         local NumberOfKeys = table.Count(SetGlobal3Vars)
-        PrintTable(SetGlobal3Vars)
         local NumKeysBitCount = GetBitCount(NumberOfKeys, "UInt")
         net.WriteUInt(NumKeysBitCount, 6)
         net.WriteUInt(NumberOfKeys, NumKeysBitCount)
@@ -371,26 +370,19 @@ if SERVER then
 
         net.Send(ply)
     end)
+
+    util.AddNetworkString("Global3VarUnnetwork")
+    function UnnetworkGlobal3(VarIndex) -- because every single VarIndex is networked to players on InitPostEntityStarted, it is good practice to destroy unused global3s.
+        net.Start("Global3VarUnnetwork")
+        net.WriteString(VarIndex)
+        net.Broadcast()
+        _G["SetGlobal3Vars"][VarIndex] = nil
+    end
     --[[
-    hook.Add("PlayerInitialSpawn", "RenetworkGlobal3Vars", function(ply, trans)
-        net.Start("InitGlobal3Vars")
-        local NumberOfKeys = table.Count(SetGlobal3Vars)
-        PrintTable(SetGlobal3Vars)
-        local NumKeysBitCount = GetBitCount(NumberOfKeys, "UInt")
-        net.WriteUInt(NumKeysBitCount, 6)
-        net.WriteUInt(NumberOfKeys, NumKeysBitCount)
-        for VarIndex, tbl in pairs(SetGlobal3Vars) do
-            local VarValue = tbl[1]
-            local VarType = tbl[2]
-            local BitCount = ((VarType == "Int" or VarType == "UInt") and GetBitCount(VarValue, VarType)) or 0
-            net.WriteString(VarIndex)
-            net.WriteString(VarType)
-            net.WriteUInt(BitCount, 6)
-            net["Write" .. VarType](VarValue, BitCount)
-        end
-
-        net.Send(ply)
-    end)
+    SetGlobal3("Int", "TestUnnetworking", 1)
+    print(GetGlobal3("TestUnnetworking", 2000)) -- output: 1, on client and server
+    UnnetworkGlobal3("TestUnnetworking")
+    print(GetGlobal3("TestUnnetworking", 2000)) -- output: 2000, client and server
     --]]
 elseif CLIENT then
     net.Receive("Global3VarChange", function(len, ply)
@@ -413,6 +405,11 @@ elseif CLIENT then
             SetGlobal3Vars[VarIndex] = VarValue
             hook.Run("Global3VarChanged", VarType, VarIndex, VarValue, true)
         end
+    end)
+
+    net.Receive("Global3VarUnnetwork", function(_, _)
+        local VarIndex = net.ReadString()
+        SetGlobal3Vars[VarIndex] = nil
     end)
     --[[
     hook.Add("Global3VarChanged", "Global3VarChanged_example", function(VarType, VarIndex, VarNewValue, init)

@@ -50,7 +50,7 @@ end
     Inits
 -----------------------------------------------------]]
 if SERVER then
-    MapVote = MapVote or {
+    MapVote = {
         IsInProgress = false,
         IsVoteDeferred = false,
         QueuedVoteTime = 1,
@@ -68,17 +68,19 @@ if SERVER then
             PlayerVotes = {},
             PlayerSkipVotes = {},
             MapDict = {},
-        }
+        },
+        GracePeriod = 5.0,
     }
 
     if MapVote.IsInProgress then -- cancel early if possible to get rid of autorefresh issues
         MapVote.FinishVote("")
     end
 
+    SetGlobal3("Float", "MapVote_GracePeriod", MapVote.GracePeriod)
     SetGlobal3("Float", "MapVote_VoteCancelRatio", MapVote.VoteCancelRatio)
     SetGlobal3("Float", "MapVote_UniversalRateLimit", MapVote.UniversalRateLimit)
 elseif CLIENT then
-    MapVote = MapVote or {
+    MapVote = {
         TrackingTables = {
             PlayerVotes = {},
             CategoryVotes = {},
@@ -162,8 +164,13 @@ if SERVER then
     end
 
     function MapVote.CancelVote() -- alias for stopmapvote ulx command
-        local CancelledEarly = "" -- PrintMessage doesn't do anything with empty strings, so this is safe
-        MapVote.FinishVote(CancelledEarly)
+        --local CancelledEarly = "" -- PrintMessage doesn't do anything with empty strings, so this is safe
+        --MapVote.FinishVote(CancelledEarly)
+        MapVote.IsInProgress = false
+        SetGlobal3("Float", "MapVote_VoteDate", 0) -- 0 inferred by client as basically not in progress
+        net.Start("MapVote_VoteEnded")
+        net.WriteBool(true)
+        net.Broadcast()
     end
 
     --timer.Simple(0, function() MapVote.StartVote() end)
@@ -302,8 +309,6 @@ if SERVER then
         net.WriteBool(CanceledMessage ~= nil)
         net.Broadcast()
         --
-        MapVote.IsInProgress = false
-        SetGlobal3("Float", "MapVote_VoteDate", 0) -- 0 inferred by client as basically not in progress
         if CanceledMessage then --
             PrintMessage(HUD_PRINTTALK, CanceledMessage)
             return
@@ -313,7 +318,11 @@ if SERVER then
         local FallbackMap = PlayableMaps[math.random(1, #PlayableMaps)]
         local WinningMaps = MapVote.GetWinningMap() -- its a table, since there can be ties
         local RandomWinningMap = (WinningMaps and WinningMaps[math.random(1, #WinningMaps)]) or nil
-        print("MapVote: " .. ((RandomWinningMap == nil and "Falling back ") or "Changing ") .. "map to " .. (RandomWinningMap or FallbackMap))
+        local MapChangeText = "MapVote: " .. ((RandomWinningMap == nil and "Falling back ") or "Changing ") .. "map to " .. (RandomWinningMap or FallbackMap)
+        local DecidedMap = RandomWinningMap or FallbackMap
+        SetGlobal3("String", "MapVote_WinningMap", DecidedMap)
+        print(MapChangeText)
+        PrintMessage(HUD_PRINTTALK, MapChangeText)
         --net.WriteString(RandomWinningMap or FallbackMap or "") -- this isnt necessary
         timer.Remove("MapVote_VoteFinishTimer")
         local ModifierTableForJSON = {}
@@ -325,8 +334,14 @@ if SERVER then
             ModifierTableForJSON[modifiername] = SubChoiceToInternalName
         end
 
-        file.Write("mapvote/modifiers.txt", util.TableToJSON(ModifierTableForJSON))
-        --RunConsoleCommand("changelevel" .. RandomWinningMap)
+        timer.Create("MapVote_VoteChanging_GracePeriod", MapVote.GracePeriod, 1, function()
+            local TrulyFinishedText = "Changing map, " .. DecidedMap
+            PrintMessage(HUD_PRINTTALK, TrulyFinishedText)
+            MapVote.IsInProgress = false
+            SetGlobal3("Float", "MapVote_VoteDate", 0) -- 0 inferred by client as basically not in progress
+            file.Write("mapvote/modifiers.txt", util.TableToJSON(ModifierTableForJSON))
+            --RunConsoleCommand("changelevel" .. DecidedMap)
+        end)
     end
 
     MapVote._maps = nil
@@ -1359,7 +1374,7 @@ elseif CLIENT then
         SearchBar:SetPlaceholderColor(color_white)
         SearchBar:SetPlaceholderText("Search...")
         function SearchBar.Paint(self, w, h)
-            surface.SetDrawColor(color_cod_black)
+            surface.SetDrawColor(color_black)
             surface.DrawRect(0, 0, w, h)
             surface.SetDrawColor(color_cod_lighter_black)
             surface.DrawOutlinedRect(0, 0, w, h, 3)
@@ -1430,12 +1445,17 @@ elseif CLIENT then
         return
     end, "rv_mapvote_immediatelyopen_on_votestart")
 
+    local OBVIOUSLY_A_FALLBACK_VALUE = -9999
     hook.Add("HUDPaint", "MapVoteBindReminder", function()
         if MapVote.MenuOpened == true then return end
         local VoteDate = GetGlobal3("MapVote_VoteDate", 0)
-        if VoteDate < CurTime() then return end
+        local GracePeriodTime = GetGlobal3("MapVote_GracePeriod", OBVIOUSLY_A_FALLBACK_VALUE)
+        if VoteDate + GracePeriodTime < CurTime() then return end
+        local PastVoteDate = VoteDate < CurTime()
+        local GracePeriodText = (PastVoteDate == true and "Switching to: " .. GetGlobal3("MapVote_WinningMap", "N/A") .. "... ") or "Ending in "
+        local TrueEndingTime = (PastVoteDate == true and VoteDate + GracePeriodTime - CurTime()) or VoteDate - CurTime()
         draw.SimpleText("Press " .. language.GetPhrase(MenuKeybind) .. " to open the map vote menu", MapVote.iconFont(25), ScrW() * 0.5, ScrH() * 0.05, color_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
-        draw.SimpleText("Ending in " .. math.Truncate(VoteDate - CurTime(), 1) .. " seconds", MapVote.iconFont(25), ScrW() * 0.5, ScrH() * 0.075, color_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+        draw.SimpleText(GracePeriodText .. math.Truncate(TrueEndingTime, 1) .. " seconds", MapVote.iconFont(25), ScrW() * 0.5, ScrH() * 0.075, color_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
     end)
 
     hook.Add("PlayerButtonDown", "OpenMapVoteMenu", function(_, button)

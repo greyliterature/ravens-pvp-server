@@ -1056,7 +1056,6 @@ elseif CLIENT then
                 local MapDict = MapVote.GetMapDict()
                 for j = #Maps, 1, -1 do
                     local map = Maps[j]
-                    print(map .. tostring(MapDict[map]))
                     if not MapDict[map] then --
                         print(map .. " isn't valid, removing from favorites category")
                         table.remove(Maps, j)

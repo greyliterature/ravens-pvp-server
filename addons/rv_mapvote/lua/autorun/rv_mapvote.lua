@@ -184,7 +184,7 @@ if SERVER then
 
     function MapVote.GetWinningMap() -- this is inefficient (but it doesn't really matter)
         local VoterList = VoterTestTable or MapVote.GetVoterList()
-        if table.Count(VoterList) == 0 then
+        if not VoterList or table.Count(VoterList) == 0 then
             print("MapVote: GetWinningMap(): no one voted!!!")
             return
         end
@@ -544,7 +544,7 @@ elseif CLIENT then
         for mapname, tbl in pairs(MapVote.TrackingTables.PlayerVotes) do
             local Count = table.Count(tbl)
             if Count == 0 then continue end
-            local NewIndex = table.insert(MapVoteWinnersTable, {})
+            local NewIndex = table.insert(MapVote.TrackingTables.MapVoteWinnersTable, {})
             MapVote.TrackingTables.MapVoteWinnersTable[NewIndex]["Count"] = Count
             MapVote.TrackingTables.MapVoteWinnersTable[NewIndex]["MapName"] = mapname
         end

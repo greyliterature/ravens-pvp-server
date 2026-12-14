@@ -351,9 +351,20 @@ if SERVER then
         net[(ply and "Send") or "Broadcast"](ply)
     end
 
+    util.AddNetworkString("MapVote_SendVoters")
+    function MapVote.SendVoters(ply)
+        local NumVoters = table.Count(MapVote.TrackingTables.PlayerVotes)
+        net.WriteUInt(NumVoters, 7)
+        for plyy, mapname in pairs(MapVote.TrackingTables.PlayerVotes) do
+            net.WritePlayer(plyy)
+            net.WriteString(mapname)
+        end
+    end
+
     hook.Add("InitPostEntityStarted", "SendMapVoteToNewPlayers", function(ply, _)
         if MapVote.IsInProgress == true then --
             MapVote.SendMapList(ply)
+            MapVote.SendVoters(ply)
         end
     end)
 
@@ -583,14 +594,7 @@ elseif CLIENT then
     end)
 
     --local MapToPanels = {}
-    hook.Add("MapVote_PlayerVotedForMap", "TrackVoterTable", function(ply, RemoveVote, MapName, panelobject)
-        MapVote.TrackingTables.PlayerVotes[MapName] = MapVote.TrackingTables.PlayerVotes[MapVote] or {}
-        for map, tbl in pairs(MapVote.TrackingTables.PlayerVotes) do -- clear the player's other votes, inefficient maybe, but works
-            tbl[ply] = nil
-        end
-
-        MapVote.TrackingTables.PlayerVotes[MapName][ply] = (RemoveVote == false and true) or nil
-        ----
+    local function UpdateMapVoteWinnersTable()
         MapVote.TrackingTables.MapVoteWinnersTable = {}
         for mapname, tbl in pairs(MapVote.TrackingTables.PlayerVotes) do
             local Count = table.Count(tbl)
@@ -604,6 +608,29 @@ elseif CLIENT then
             --
             return a.Count > b.Count
         end)
+    end
+
+    hook.Add("MapVote_PlayerVotedForMap", "TrackVoterTable", function(ply, RemoveVote, MapName, panelobject)
+        MapVote.TrackingTables.PlayerVotes[MapName] = MapVote.TrackingTables.PlayerVotes[MapVote] or {}
+        for map, tbl in pairs(MapVote.TrackingTables.PlayerVotes) do -- clear the player's other votes, inefficient maybe, but works
+            tbl[ply] = nil
+        end
+
+        MapVote.TrackingTables.PlayerVotes[MapName][ply] = (RemoveVote == false and true) or nil
+        ----
+        UpdateMapVoteWinnersTable()
+    end)
+
+    net.Receive("MapVote_SendVoters", function(_, _)
+        local NumVoters = net.ReadUInt(7)
+        for i = 1, NumVoters do
+            MapVote.TrackingTables.PlayerVotes[MapName] = MapVote.TrackingTables.PlayerVotes[MapVote] or {}
+            local ply = net.ReadPlayer()
+            local mapname = net.ReadString()
+            hook.Run("MapVote_PlayerVotedForMap", ply, false, mapname, _)
+        end
+
+        UpdateMapVoteWinnersTable()
     end)
 
     local SearchResultsDropdown = nil

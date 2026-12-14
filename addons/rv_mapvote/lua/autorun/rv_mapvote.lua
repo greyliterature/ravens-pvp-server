@@ -1,5 +1,6 @@
-----
--- https://github.com/CFC-Servers/map_vote/blob/5e6f3bf828dcfc17c9bfd3ad6a460e5ea0670ed5/lua/mapvote/server/modules/rtv.lua#L4
+--[[---------------------------------------------------
+    Shared ULX, https://github.com/CFC-Servers/map_vote/blob/5e6f3bf828dcfc17c9bfd3ad6a460e5ea0670ed5/lua/mapvote/server/modules/rtv.lua#L4
+-----------------------------------------------------]]
 if SERVER then AddCSLuaFile("mapvote_includes/ulx_mapvote.lua") end
 hook.Add("InitPostEntity", "RemoveULXVotemap", function()
     if SERVER then
@@ -25,7 +26,9 @@ if CLIENT and debugvgui == true then
     mapvote_colortable.color_transparentishpurple = Color(255, 0, 255, 0)
 end
 
--- not much reason to put this in another file right now
+--[[---------------------------------------------------
+    Shared Modifiers
+-----------------------------------------------------]]
 if SERVER then
     AddCSLuaFile("mapvote_includes/mapvote_modifiers.lua")
     if file.IsDir("mapvote", "DATA") == false then -- 
@@ -63,6 +66,9 @@ if SERVER then
             MapDict = {},
         }
     }
+
+    SetGlobal3("Float", "MapVote_VoteCancelRatio", MapVote.VoteCancelRatio)
+    SetGlobal3("Float", "MapVote_UniversalRateLimit", MapVote.UniversalRateLimit)
 elseif CLIENT then
     MapVote = {
         TrackingTables = {
@@ -85,10 +91,10 @@ function MapVote.ResetVotes()
     if SERVER then MapVote.ResetGlobal3Vars() end
 end
 
+--[[---------------------------------------------------
+    Rest
+-----------------------------------------------------]]
 if SERVER then
-    SetGlobal3("Float", "MapVote_VoteCancelRatio", MapVote.VoteCancelRatio)
-    SetGlobal3("Float", "MapVote_UniversalRateLimit", MapVote.UniversalRateLimit)
-    ErrorNoHalt("you should finish the defer vote function")
     function MapVote.DeferVote(time) -- this is used when a vote is started in the middle of something important, like duels. it will then be started when everything is in order using mapvote.releasequeue()
         MapVote.IsVoteDeferred = true
         MapVote.DeferredVoteTime = time
@@ -99,6 +105,13 @@ if SERVER then
     end
 
     function MapVote.StartVote(time)
+        local ShouldDeferVote = hook.Run("MapVote_ShouldDeferVote")
+        if ShouldDeferVote == true then
+            MapVote.DeferVote(time)
+            return
+        end
+
+        MapVote.IsVoteDeferred = nil
         MapVote.ResetVotes()
         local TimeString = os.date("%H:%M:%S", os.time())
         print("MapVote: Starting at " .. CurTime() .. ", " .. TimeString)

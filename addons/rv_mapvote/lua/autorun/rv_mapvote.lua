@@ -503,7 +503,6 @@ elseif CLIENT then
     local EndDate = 0
     net.Receive("MapVote_VoteStarted", function(_, _)
         EndDate = net.ReadFloat()
-        MapVote.NumberOfCancellers = 0
         MapVote.PlayerVotes = {}
         MapVote.CategoryVotes = {}
         MapVote.MapDict = {}
@@ -555,23 +554,8 @@ elseif CLIENT then
             tbl[ply] = nil
         end
 
-        print(ply, RemoveVote, MapName, panelobject)
         MapVote.PlayerVotes[MapName][ply] = (RemoveVote == false and true) or nil
         ----
-        --[[
-        local MapTableIndex = nil
-        for i, tbl in ipairs(MapVoteWinnersTable) do
-            if tbl["MapName"] == MapName then
-                MapTableIndex = i
-                break
-            end
-        end
-
-        
-        MapTableIndex = MapTableIndex or table.insert(MapVoteWinnersTable, {})
-        MapVoteWinnersTable[MapTableIndex]["Count"] = table.Count(MapVote.PlayerVotes[MapName])
-        MapVoteWinnersTable[MapTableIndex]["MapName"] = MapName
-        --]]
         MapVoteWinnersTable = {}
         for mapname, tbl in pairs(MapVote.PlayerVotes) do
             local Count = table.Count(tbl)
@@ -643,7 +627,7 @@ elseif CLIENT then
     ---------------------------------------------------------]]
     function MapVote.FinishVote(CancelledEarly)
         if IsValid(MapVote.Panel) then MapVote.Panel:Remove() end
-        local WinningMap = nil -- make a loop or function or something to assume this, probably look at MapVoteWinnersTable[1]
+        --local WinningMap = nil -- make a loop or function or something to assume this, probably look at MapVoteWinnersTable[1]
         --MapVote.Panel.voteArea:Flash( WinningMap  )
         hook.Run("MapVote_VoteFinished", CancelledEarly)
     end
@@ -1035,6 +1019,8 @@ elseif CLIENT then
         ScrollPanel:Dock(TOP)
         ScrollPanel:SetWide(MapVotePanel:GetWide())
         ScrollPanel:SetTall(ScrH() * 0.5)
+        local ScrollCanvas = ScrollPanel:GetCanvas()
+        ScrollCanvas:SetTall(20)
         -- SCROLLPANELS HEIGHT IS WRONG. there is a large margin below the bottom dropdown, which is ugly
         local VBar = ScrollPanel:GetVBar()
         VBar.Paint = DoNothing
@@ -1091,15 +1077,14 @@ elseif CLIENT then
                 DropDown:SetTall(SixtyFour * 0.5)
                 DropDown:SetCategoryTitle(Title)
                 DropDown:SetBackgroundColor(color_cod_lighter_black)
-                if Title == "My Favorites" then -- favorites may have invalid map, so check for them
-                    local MapDict = MapVote.GetMapDict()
-                    for j = #Maps, 1, -1 do
-                        local map = Maps[j]
-                        print(map .. tostring(MapDict[map]))
-                        if not MapDict[map] then --
-                            print(map .. " isn't valid, removing from favorites category")
-                            table.remove(Maps, j)
-                        end
+                -- Remove invalid maps (the categories are defined by the client technically, so there can be leftover invalid maps)
+                local MapDict = MapVote.GetMapDict()
+                for j = #Maps, 1, -1 do
+                    local map = Maps[j]
+                    print(map .. tostring(MapDict[map]))
+                    if not MapDict[map] then --
+                        print(map .. " isn't valid, removing from favorites category")
+                        table.remove(Maps, j)
                     end
                 end
 
@@ -1138,7 +1123,6 @@ elseif CLIENT then
 
                     if Title == "My Favorites" then Maps = tbl["Maps"] end
                     for mapindex, mapname in ipairs(Maps) do
-                        print(mapname, "HAAHAH")
                         local SpacerPanel = vgui.Create("DPanel", row)
                         function SpacerPanel.Paint(_, w, h)
                             if debugvgui == true then
@@ -1160,8 +1144,7 @@ elseif CLIENT then
                             end)
                         end
 
-                        local CurrentlyInFavoritesCategory = Title == "My Favorites"
-                        local AlreadyFavorited = CurrentlyInFavoritesCategory or MyFavoritesDict[mapname]
+                        local AlreadyFavorited = MyFavoritesDict[mapname]
                         local NewHeartImage = (not AlreadyFavorited and "icon16/heart_add.png") or "icon16/heart_delete.png"
                         timer.Simple(0, function()
                             if not IsValid(VoteIcon.Heart) then return end
@@ -1171,12 +1154,11 @@ elseif CLIENT then
                         end)
 
                         function VoteIcon.OnHeartPress()
-                            local MapName = VoteIcon:GetMapName()
-                            print("Hyey")
+                            AlreadyFavorited = MyFavoritesDict[mapname]
                             if AlreadyFavorited == true then -- removing from favorites
-                                MyFavoritesDict[MapName] = nil
+                                MyFavoritesDict[mapname] = nil
                                 UpdateFavorites()
-                                print("Removed " .. MapName .. " from favorites")
+                                local CurrentlyInFavoritesCategory = Title == "My Favorites"
                                 if CurrentlyInFavoritesCategory then --
                                     local PanelIndex = 2
                                     for j, itemtbl in ipairs(Grid.Items) do
@@ -1190,24 +1172,24 @@ elseif CLIENT then
                                     local LastSpacerPanel = Grid.Items[PanelIndex + 1][1]
                                     Grid:RemoveItem(VoteIcon)
                                     Grid:RemoveItem(LastSpacerPanel)
+                                    print("Removed " .. mapname .. " from favorites")
                                 end
                             else -- adding to favorites
-                                MyFavoritesDict[MapName] = true
+                                MyFavoritesDict[mapname] = true
                                 UpdateFavorites()
-                                print("Added " .. MapName .. " to favorites")
+                                print("Added " .. mapname .. " to favorites")
                             end
 
                             ----
                             MapVote.Categories[1]["Maps"] = KeyDictToArray(MyFavoritesDict)
                             ----
-                            AlreadyFavorited = CurrentlyInFavoritesCategory or MyFavoritesDict[mapname]
-                            NewHeartImage = (not AlreadyFavorited and "icon16/heart_add.png") or "icon16/heart_delete.png"
+                            NewHeartImage = (not AlreadyFavorited and "icon16/heart_delete.png") or "icon16/heart_add.png"
                             for _, icon in ipairs(VoteIcons) do
                                 if not IsValid(icon) then -- is this possible?
                                     continue
                                 end
 
-                                if icon:GetMapName() == MapName then icon.Heart:SetImage(NewHeartImage) end
+                                if icon:GetMapName() == mapname then icon.Heart:SetImage(NewHeartImage) end
                             end
 
                             local FavoritesDropDown = MapVote.DropDowns["My Favorites"]
@@ -1239,7 +1221,6 @@ elseif CLIENT then
                     end
 
                     Grid:Show()
-                    local ScrollCanvas = ScrollPanel:GetCanvas()
                     ScrollCanvas:SetTall(ScrollCanvas:GetTall() + self:GetExpandedSize())
                 end
 
@@ -1249,7 +1230,6 @@ elseif CLIENT then
                         self.Grid:Remove()
                     end
 
-                    local ScrollCanvas = ScrollPanel:GetCanvas()
                     ScrollCanvas:SetTall(math.max(VoteFrame:GetTall(), ScrollCanvas:GetTall() - self:GetExpandedSize()))
                 end
             end
@@ -1330,7 +1310,6 @@ elseif CLIENT then
             local RowCount = CalculateRowCount(IconSize + RowGap, SearchResultsDropdown:GetWide(), #SearchResultMaps)
             local ExpandedSize = RowCount * IconSize + (RowCount - 1) * RowGap + RowGap
             SearchResultsDropdown:SetExpandedSize(ExpandedSize)
-            print(ExpandedSize, "heyyyooo")
             function SearchResultsDropdown:FullyExpandedHook()
                 if IsValid(self.Grid) then return end
                 local Grid = vgui.Create("SGrid", self.Drop)
@@ -1347,8 +1326,6 @@ elseif CLIENT then
                 end
 
                 for mapindex, mapname in ipairs(SearchResultMaps) do
-                    print("HI", mapindex, mapname)
-                    print(mapname, "HAAHAH")
                     local SpacerPanel = vgui.Create("DPanel", row)
                     function SpacerPanel.Paint(_, w, h)
                         if debugvgui == true then
@@ -1383,6 +1360,7 @@ elseif CLIENT then
                 end
 
                 Grid:Show()
+                ScrollCanvas:SetTall(ScrollCanvas:GetTall() + self:GetExpandedSize())
             end
 
             function SearchResultsDropdown:FullyMinimizedHook()

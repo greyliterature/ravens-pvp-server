@@ -113,9 +113,15 @@ function PANEL:GetCategory()
     return self.Category()
 end
 
-local function ExpDecay(a, b, decay, dt) -- from styledstrike glide github, cant get link because writing by hand
-    -- REPLACE THIS LATER exponentials are annoying to deal with
-    return b + (a - b) * math.exp(-decay * dt)
+local ExpandDuration = 0.4
+local MinimizeDuration = 0.4
+
+local function EaseOutCubic(t)
+    return 1 - (1 - t) ^ 3
+end
+local function AnimateValue(start, target, duration, startTime)
+    local t = math.Clamp((CurTime() - startTime) / duration, 0, 1)
+    return Lerp(EaseOutCubic(t), start, target), t >= 1
 end
 
 local VoterGridLineSize = ScrH() * 0.002
@@ -167,27 +173,27 @@ function PANEL:Think()
             return
         end
 
-        if self.Drop:GetTall() >= self.ExpandedSize - ExponentialOffset then
+        local height, finished = AnimateValue(self.AnimationStartHeight, self.ExpandedSize, ExpandDuration, self.ExpandStartTime)
+        self.Drop:SetTall(height - self.MinimizedSize)
+        self:SetTall(height, true)
+        if finished then
             self.Expanding = false
-            self:FullyExpandedHook() -- a hook
             self.FullyExpanded = true
+            self:FullyExpandedHook()
         end
-
-        self.Drop:SetTall(ExpDecay(self:GetTall(), self.ExpandedSize, 15, FrameTime()), true)
-        self:SetTall(ExpDecay(self:GetTall(), self.ExpandedSize, 15, FrameTime()), true)
     end
 
     if self.Minimizing == true then
         self.FullyExpanded = false
         self.Expanding = false
-        if self.Drop:GetTall() <= self.MinimizedSize + ExponentialOffset then
+        local height, finished = AnimateValue(self.AnimationStartHeight, self.MinimizedSize, MinimizeDuration, self.ExpandStartTime)
+        self.Drop:SetTall(height - self.MinimizedSize)
+        self:SetTall(height, true)
+        if finished then
             self.Minimizing = false
             self.FullyMinimized = true
             self:FullyMinimizedHook()
         end
-
-        self.Drop:SetTall(ExpDecay(self:GetTall(), 0, 7, FrameTime()), true)
-        self:SetTall(ExpDecay(self:GetTall(), self.MinimizedSize, 7, FrameTime()), true)
     end
 end
 
@@ -234,17 +240,15 @@ end
 
 function PANEL:Expand()
     self.Minimizing = false
-    self.Expanding = not self.Expanding
-    if self.Expanding == false then --
-        self.Minimizing = true
-    end
-
+    self.Expanding = true
+    self.AnimationStartHeight = self:GetTall()
     self.ExpandStartTime = CurTime()
 end
 
 function PANEL:Minimize()
     self.Expanding = false
     self.Minimizing = true
+    self.AnimationStartHeight = self:GetTall()
     self.ExpandStartTime = CurTime()
 end
 

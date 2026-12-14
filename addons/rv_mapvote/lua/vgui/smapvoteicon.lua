@@ -146,7 +146,7 @@ function PANEL:Init()
     timer.Simple(0, function()
         if not IsValid(self) then return end
         local Heart = vgui.Create("DImageButton", self)
-        Heart:SetImage("icon16/heart_add.png")
+        Heart:SetImage(self.QueuedHeartImage or "icon16/heart_add.png")
         Heart:SetSize(HeartSize, HeartSize)
         Heart:SetPos(self:GetWide() - HeartSize, self:GetTall() - HeartSize)
         Heart:IsMouseInputEnabled(true)

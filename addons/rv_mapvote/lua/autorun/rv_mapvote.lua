@@ -559,7 +559,7 @@ elseif CLIENT then
         MapVote[subbed] = tonumber(VarNewValue) -- should tonumber this with an if statement probably
     end)
 
-    local function AutoVoteNoneModifier()
+    local function AddNoneSubChoices()
         for _, tbl in ipairs(Modifiers) do
             local ModifierTitle = tbl["Title"]
             MapVote.TrackingTables.MyModifierVotes[ModifierTitle] = "None"
@@ -569,8 +569,8 @@ elseif CLIENT then
     local EndDate = 0
     function MapVote.StartVote()
         MapVote.ResetVotes()
-        AutoVoteNoneModifier()
-        MapVote.OpenMenu(EndDate)
+        AddNoneSubChoices()
+        if MapVote.ShouldImmediatelyOpenMenu == true then MapVote.OpenMenu(EndDate) end
         hook.Run("MapVote_VoteStarted")
     end
 
@@ -1423,11 +1423,19 @@ elseif CLIENT then
         print("Menu bind keycode changed to " .. MenuKeybindCode)
     end, "rv_mapvote_menu_keybind")
 
-    CreateConVar("rv_mapvote_openmenu_on_votestart", "1", FCVAR_ARCHIVE, "Whether or not to immediately open the menu when a map vote starts")
+    CreateConVar("rv_mapvote_immediatelyopen_on_votestart", "1", FCVAR_ARCHIVE, "Whether or not to immediately open the menu when a map vote starts")
+    MapVote.ShouldImmediatelyOpenMenu = GetConVar("rv_mapvote_immediatelyopen_on_votestart"):GetBool()
+    cvars.AddChangeCallback("rv_mapvote_immediatelyopen_on_votestart", function(_, _, new)
+        MapVote.ShouldImmediatelyOpenMenu = tobool(new)
+        return
+    end, "rv_mapvote_immediatelyopen_on_votestart")
+
     hook.Add("HUDPaint", "MapVoteBindReminder", function()
         if MapVote.MenuOpened == true then return end
-        if GetGlobal3("MapVote_VoteDate", 0) < CurTime() then return end
-        draw.SimpleText("Press " .. language.GetPhrase(MenuKeybind) .. " to open the map vote menu", MapVote.iconFont(25), ScrW() * 0.5, ScrH() * 0.1, color_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+        local VoteDate = GetGlobal3("MapVote_VoteDate", 0)
+        if VoteDate < CurTime() then return end
+        draw.SimpleText("Press " .. language.GetPhrase(MenuKeybind) .. " to open the map vote menu", MapVote.iconFont(25), ScrW() * 0.5, ScrH() * 0.05, color_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+        draw.SimpleText("Ending in " .. math.Truncate(VoteDate - CurTime(), 1) .. " seconds", MapVote.iconFont(25), ScrW() * 0.5, ScrH() * 0.075, color_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
     end)
 
     hook.Add("PlayerButtonDown", "OpenMapVoteMenu", function(_, button)

@@ -321,17 +321,10 @@ if SERVER then
         net[(ply and "Send") or "Broadcast"](ply)
     end
 
-    util.AddNetworkString("MapVote_VoteStarted")
-    function MapVote.SendVoteStatus(ply)
-        net.Start("MapVote_VoteStarted")
-        net.WriteFloat(MapVote.CurrentEndDate)
-        net[(ply and "Send") or "Broadcast"](ply)
-    end
 
     hook.Add("InitPostEntityStarted", "SendMapVoteToNewPlayers", function(ply, _)
         if MapVote.IsInProgress == true then
             MapVote.SendMapList(ply)
-            MapVote.SendVoteStatus(ply)
         end
     end)
 
@@ -511,7 +504,6 @@ elseif CLIENT then
         hook.Run("MapVote_VoteStarted")
     end)
 
-    net.Receive("MapVote_VoteStarted", function(_, _) print("HI!!!") end)
     net.Receive("MapVote_SendMapList", function(_, _)
         local maps = net.ReadTable() -- make this not bad later
         print("MapVote: got maps")

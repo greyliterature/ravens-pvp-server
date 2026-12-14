@@ -168,6 +168,7 @@ if SERVER then
 
     function MapVote.GetWinningSubChoice(modifiername)
         local counts = {}
+        if not MapVote.TrackingTables.ModifierVotes then return end
         for _, tbl in pairs(MapVote.TrackingTables.ModifierVotes) do
             local VotedForSubChoice = tbl[modifiername]
             if VotedForSubChoice then counts[VotedForSubChoice] = (counts[VotedForSubChoice] or 0) + 1 end
@@ -218,11 +219,34 @@ if SERVER then
         return WinningMaps
     end
 
+    local FALLBACK_VALUE = 93959132595
+    local function ResetModifierNetworkedVars(autorefresh)
+        for _, tbl in ipairs(Modifiers) do
+            local ModifierTitle = tbl["Title"]
+            local SubChoices = tbl["SubChoices"]
+            for SubChoice, _ in pairs(SubChoices) do
+                if not autorefresh and GetGlobal3("MapVote_Modifier_" .. ModifierTitle .. "_" .. SubChoice, FALLBACK_VALUE) == FALLBACK_VALUE then continue end
+                print("Reset global3 for " .. ModifierTitle .. "_" .. SubChoice)
+                SetGlobal3("Int", "MapVote_Modifier_" .. ModifierTitle .. "_" .. SubChoice, 0)
+            end
+        end
+    end
+
+    if CurTime() > 15 then -- this is for autorefresh
+        ResetModifierNetworkedVars(true)
+    end
+
+    function MapVote.ResetGlobal3Vars()
+        SetGlobal3("Int", "MapVote_NumberOfCancellers", 0)
+        ResetModifierNetworkedVars()
+    end
+
     function MapVote.ResetVotes()
         MapVote.PlayerSkipVotes = {}
         MapVote.PlayerVotes = {}
         MapVote.PlayerSkipVotes = {}
         MapVote.TrackingTables = {}
+        MapVote.ResetGlobal3Vars()
     end
 
     util.AddNetworkString("MapVote_VoteEnded")
@@ -318,20 +342,6 @@ if SERVER then
         net.Send(ply)
     end
 
-    net.Receive("MapVote_SendModifierVotes", function(_, _)
-        local NumModifiers = #Modifiers
-        for i = 1, #NumModifiers do
-            local NumSubChoices = net.ReadUInt(7)
-            for j = 1, #NumSubChoices do
-                local ModifierTitle = net.ReadString()
-                local SubChoiceName = net.ReadString()
-                local SubChoiceNameVoteCount = net.ReadUInt(8)
-                MapVoteModifiersTable[ModifierTitle] = MapVoteModifiersTable[ModifierTitle] or {}
-                MapVoteModifiersTable[ModifierTitle][SubChoiceName] = SubChoiceNameVoteCount
-            end
-        end
-    end)
-
     hook.Add("InitPostEntityStarted", "SendMapVoteToNewPlayers", function(ply, _)
         if MapVote.IsInProgress == true then
             MapVote.SendMapList(ply)
@@ -398,7 +408,6 @@ if SERVER then
     local ModifierVoteTimes = {}
     local ModifierRateLimit = 0.1 -- this should really just be a shared rate limit
     util.AddNetworkString("MapVote_VoteForModifier")
-    util.AddNetworkString("MapVote_VoteForModifier_Announcement")
     net.Receive("MapVote_VoteForModifier", function(_, ply)
         ModifierVoteTimes[ply] = ModifierVoteTimes[ply] or 0
         if ModifierVoteTimes[ply] + ModifierRateLimit > CurTime() then
@@ -411,24 +420,15 @@ if SERVER then
         --
         local ModifierTitle = net.ReadString()
         local VotedForSubChoice = net.ReadString()
+        local LastModifierTitleVote, _ = next(MapVote.TrackingTables.ModifierVotes[ply])
         local LastSubChoiceVote = MapVote.TrackingTables.ModifierVotes[ply][ModifierTitle]
         MapVote.TrackingTables.ModifierVotes[ply][ModifierTitle] = (LastSubChoiceVote ~= VotedForSubChoice and VotedForSubChoice) or nil
         -- need to make an init for this later
-        local function SendAnnouncement(SubChoice)
-            net.Start("MapVote_VoteForModifier_Announcement")
-            print(ModifierTitle, SubChoice, MapVote.GetSubChoiceVoteCount(ModifierTitle, SubChoice))
-            net.WriteString(ModifierTitle)
-            net.WriteString(SubChoice)
-            net.WriteUInt(MapVote.GetSubChoiceVoteCount(ModifierTitle, SubChoice), 8)
-            net.Broadcast()
+        if LastModifierTitleVote and LastSubChoiceVote and LastModifierTitleVote ~= ModifierTitle then -- the old vote was changed, so send an update annoucnement
+            SetGlobal3("Int", "MapVote_Modifier_" .. ModifierTitle .. "_" .. LastSubChoiceVote, MapVote.GetSubChoiceVoteCount(LastModifierTitleVote, LastSubChoiceVote))
         end
 
-        if LastSubChoiceVote then -- the old vote was changed, so send an update annoucnement
-            SendAnnouncement(LastSubChoiceVote)
-        end
-
-        print(VotedForSubChoice, "hi")
-        SendAnnouncement(VotedForSubChoice)
+        SetGlobal3("Int", "MapVote_Modifier_" .. ModifierTitle .. "_" .. VotedForSubChoice, MapVote.GetSubChoiceVoteCount(ModifierTitle, VotedForSubChoice))
     end)
 
     util.AddNetworkString("rv_mapvote_vote_map")
@@ -446,7 +446,6 @@ if SERVER then
         ply:VoteForMap(MapName, RemoveVote)
     end)
 
-    util.AddNetworkString("MapVote_VoteToCancel_Announcement")
     util.AddNetworkString("MapVote_VoteToCancel")
     local PlayerSkipVotesRateLimitTracking = {}
     net.Receive("MapVote_VoteToCancel", function(_, ply)
@@ -460,9 +459,7 @@ if SERVER then
             MapVote.FinishVote("Map vote finished because " .. table.Count(MapVote.PlayerSkipVotes) .. " players voted to cancel")
         end
 
-        net.Start("MapVote_VoteToCancel_Announcement")
-        net.WriteUInt((MapVote.PlayerSkipVotes[ply] and 1) or 0, 1)
-        net.Broadcast()
+        SetGlobal3("Int", "MapVote_NumberOfCancellers", (MapVote.PlayerSkipVotes[ply] and 1) or 0)
     end)
 elseif CLIENT then
     if MapVote and IsValid(MapVote.Panel) then -- for autorefresh
@@ -471,7 +468,7 @@ elseif CLIENT then
 
     MapVote = {
         NumberOfCancellers = 0,
-        VoteCancelRatio = 0.75,
+        VoteCancelRatio = 0.75, -- this should be shared or global3
     }
 
     --[[-------------------------------------------------------
@@ -502,15 +499,6 @@ elseif CLIENT then
         MapVote[subbed] = tonumber(VarNewValue) -- should tonumber this with an if statement probably
     end)
 
-    local MapVoteModifiersTable = {}
-    net.Receive("MapVote_VoteForModifier_Announcement", function(_, _)
-        local ModifierTitle = net.ReadString()
-        local SubChoiceName = net.ReadString()
-        local SubChoiceNameVoteCount = net.ReadUInt(7)
-        MapVoteModifiersTable[ModifierTitle] = MapVoteModifiersTable[ModifierTitle] or {}
-        MapVoteModifiersTable[ModifierTitle][SubChoiceName] = SubChoiceNameVoteCount
-    end)
-
     local MapVoteWinnersTable = {}
     local EndDate = 0
     net.Receive("MapVote_VoteStarted", function(_, _)
@@ -539,17 +527,23 @@ elseif CLIENT then
         MapVote.FinishVote(CancelledEarly)
     end)
 
-    net.Receive("MapVote_VoteToCancel_Announcement", function(_, _)
-        local uint = net.ReadUInt(1)
-        local increment = (uint == 0 and -1) or 1
-        MapVote.IncrementCancelCheckboxes(increment)
+    hook.Add("Global3VarChanged", "ConfigNetworking", function(VarType, VarIndex, VarNewValue)
+        if VarIndex ~= "MapVote_NumberOfCancellers" then return end
         MapVote.UpdateCheckBoxes()
     end)
 
-    net.Receive("MapVote_SendCancellers", function(_, _)
-        local NumCancellers = net.ReadUInt(MAX_PLAYER_BITS)
-        MapVote.NumberOfCancellers = NumCancellers
-        MapVote.UpdateCheckBoxes()
+    net.Receive("MapVote_SendModifierVotes", function(_, _)
+        local NumModifiers = #Modifiers
+        for i = 1, #NumModifiers do
+            local NumSubChoices = net.ReadUInt(7)
+            for j = 1, #NumSubChoices do
+                local ModifierTitle = net.ReadString()
+                local SubChoiceName = net.ReadString()
+                local SubChoiceNameVoteCount = net.ReadUInt(8)
+                MapVoteModifiersTable[ModifierTitle] = MapVoteModifiersTable[ModifierTitle] or {}
+                MapVoteModifiersTable[ModifierTitle][SubChoiceName] = SubChoiceNameVoteCount
+            end
+        end
     end)
 
     MapVote.PlayerVotes = {}
@@ -768,7 +762,8 @@ elseif CLIENT then
             -- this will break at about 21 players, 
             -- the grid has to be resized vertically to account for more players
             -- however, i dont care, as it wont affect me
-            CheckBox:SetBool((i <= MapVote.NumberOfCancellers and true) or false)
+            local NumberOfCancellers = GetGlobal3("MapVote_NumberOfCancellers", 0)
+            CheckBox:SetBool((i <= NumberOfCancellers and true) or false)
             CheckBox:SetWide(CheckBoxSize)
             CheckBox:SetFunction(nil)
             MapVote.CheckBoxes[#MapVote.CheckBoxes + 1] = CheckBox
@@ -780,7 +775,9 @@ elseif CLIENT then
     function MapVote.UpdateCheckBoxes()
         if not MapVote.CheckBoxes or #MapVote.CheckBoxes == 0 then return end
         for i = 1, #MapVote.CheckBoxes do
-            if i <= MapVote.NumberOfCancellers then --
+            if not IsValid(MapVote.CheckBoxes[i]) then continue end
+            local NumberOfCancellers = GetGlobal3("MapVote_NumberOfCancellers", 0)
+            if i <= NumberOfCancellers then --
                 MapVote.CheckBoxes[i]:SetBool(true)
             else
                 MapVote.CheckBoxes[i]:SetBool(false)
@@ -983,7 +980,7 @@ elseif CLIENT then
                     surface.SetDrawColor(color_cod_black)
                     surface.DrawRect(0, 0, w, h)
                     local title = self.SubChoiceTitle
-                    local VoteCount = (MapVoteModifiersTable[ModifierTitle] and MapVoteModifiersTable[ModifierTitle][SubChoiceTitle]) or 0
+                    local VoteCount = GetGlobal3("MapVote_Modifier_" .. ModifierTitle .. "_" .. SubChoiceTitle, 0)
                     draw.SimpleText(title .. " - " .. VoteCount, MapVote.iconFont(ModifierFontSize), SubChoiceTextMargin, h * 0.5, color_white, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
                 end
 

@@ -88,7 +88,7 @@ end
 --[[---------------------------------------------------
     Some shared stuff (move more things here later)
 -----------------------------------------------------]]
-function table.DestroyValues(tbl)
+function table.DestroyValues(tbl) -- because i need the string keys of MapVote.TrackingTable to be preserved, but still need to clear the tables
     for k, _ in pairs(tbl) do
         tbl[k] = {}
     end

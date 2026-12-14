@@ -319,6 +319,7 @@ if SERVER then
         end
         --]]
         local maps = file.Find("maps/*.bsp", "GAME") -- make this include hotloaded too, and make that its own category
+        local ValidMaps = {}
         for i, map in ipairs(maps) do
             local Subbed = map:sub(1, -5) -- strip .bsp
             if MapVote.Config.BlacklistedMaps[Subbed] then
@@ -326,11 +327,11 @@ if SERVER then
                 continue
             end
 
-            maps[i] = Subbed
+            ValidMaps[i] = Subbed
         end
 
-        MapVote._maps = maps
-        return maps
+        MapVote._maps = ValidMaps
+        return ValidMaps
     end
 
     function MapVote.GetMapDict()
@@ -1122,6 +1123,80 @@ elseif CLIENT then
             UncategorizedMapsDict[map] = true
         end
 
+        local function MakeDropdown(Maps, CategoryTitle)
+            local DropDown = vgui.Create("SDropDown", VoteFrame)
+            DropDown:Dock(TOP)
+            DropDown:SetWide(VoteFrame:GetWide())
+            DropDown:DockMargin(0, 0, 0, TopDropDock)
+            DropDown:SetTall(SixtyFour * 0.5)
+            DropDown:SetCategoryTitle(CategoryTitle)
+            DropDown:SetBackgroundColor(color_cod_lighter_black)
+            DropDown:SetMaps(Maps)
+            local RowCount = CalculateRowCount(IconSize + RowGap, DropDown:GetWide(), #Maps)
+            local ExpandedSize = RowCount * IconSize + (RowCount - 1) * RowGap + RowGap
+            DropDown:SetExpandedSize(ExpandedSize)
+            function DropDown:FullyExpandedHook()
+                if IsValid(self.Grid) then return end
+                local Grid = vgui.Create("SGrid", self.Drop)
+                Grid:SetOverallAlignment(SGRID_ALIGN_LEFT)
+                Grid:DockMargin(RowGap, RowGap, 0, RowGap)
+                Grid:SetWide(self:GetWide())
+                Grid:Dock(TOP)
+                self.Grid = Grid
+                function Grid.Paint(_, w, h)
+                    if debugvgui == true then
+                        surface.SetDrawColor(mapvote_colortable.color_red)
+                        surface.DrawRect(0, 0, w, h)
+                    end
+                end
+
+                for mapindex, mapname in ipairs(Maps) do
+                    local SpacerPanel = vgui.Create("DPanel", row)
+                    function SpacerPanel.Paint(_, w, h)
+                        if debugvgui == true then
+                            surface.SetDrawColor(mapvote_colortable.color_yellow)
+                            surface.DrawRect(0, 0, w, h)
+                        end
+                    end
+
+                    SpacerPanel:SetWide(RowGap)
+                    local VoteIcon = vgui.Create("SVoteIcon", Grid) -- requires parent only because of autorefresh being annoying
+                    VoteIcon:SetMap(mapname)
+                    VoteIcon:GetThumbnail()
+                    if MapVote.TrackingTables.PlayerVotes[mapname] then --
+                        local votertbl = KeyDictToArray(MapVote.TrackingTables.PlayerVotes[mapname])
+                        timer.Simple(0, function()
+                            -- why a 0 timer?
+                            VoteIcon:SetVoters(votertbl)
+                        end)
+                    end
+
+                    function VoteIcon.DoClick(_)
+                        print("hi")
+                        MapVote.Net.changeVote(mapIndex)
+                    end
+
+                    self.maps[mapname].panel = VoteIcon
+                    --VoteIcon:DownloadMap()
+                    VoteIcon:SetSize(IconSize, IconSize)
+                    Grid:SetRowHeight(IconSize)
+                    Grid:AddItem(VoteIcon)
+                    Grid:AddItem(SpacerPanel)
+                end
+
+                Grid:Show()
+                ScrollCanvas:SetTall(ScrollCanvas:GetTall() + self:GetExpandedSize())
+            end
+
+            function DropDown:FullyMinimizedHook()
+                if IsValid(self.Grid) then
+                    print("Removed")
+                    self.Grid:Remove()
+                end
+            end
+            return DropDown
+        end
+
         MapVote.DropDowns = {}
         local VoteIcons = {}
         local function MakeDropdowns()
@@ -1133,7 +1208,6 @@ elseif CLIENT then
             for i, tbl in ipairs(MapVote.Categories) do
                 local Title = tbl["Title"]
                 local Maps = tbl["Maps"]
-                print(i)
                 local DropDown = vgui.Create("SDropDown", VoteFrame)
                 DropDown:Dock(TOP)
                 DropDown:SetWide(VoteFrame:GetWide())
@@ -1355,76 +1429,7 @@ elseif CLIENT then
                 end
             end
 
-            SearchResultsDropdown = vgui.Create("SDropDown", VoteFrame)
-            SearchResultsDropdown:Dock(TOP)
-            SearchResultsDropdown:SetWide(VoteFrame:GetWide())
-            SearchResultsDropdown:DockMargin(0, 0, 0, TopDropDock)
-            SearchResultsDropdown:SetTall(SixtyFour * 0.5)
-            SearchResultsDropdown:SetCategoryTitle("Search results")
-            SearchResultsDropdown:SetBackgroundColor(color_cod_lighter_black)
-            SearchResultsDropdown:SetMaps(SearchResultMaps)
-            local RowCount = CalculateRowCount(IconSize + RowGap, SearchResultsDropdown:GetWide(), #SearchResultMaps)
-            local ExpandedSize = RowCount * IconSize + (RowCount - 1) * RowGap + RowGap
-            SearchResultsDropdown:SetExpandedSize(ExpandedSize)
-            function SearchResultsDropdown:FullyExpandedHook()
-                if IsValid(self.Grid) then return end
-                local Grid = vgui.Create("SGrid", self.Drop)
-                Grid:SetOverallAlignment(SGRID_ALIGN_LEFT)
-                Grid:DockMargin(RowGap, RowGap, 0, RowGap)
-                Grid:SetWide(self:GetWide())
-                Grid:Dock(TOP)
-                self.Grid = Grid
-                function Grid.Paint(_, w, h)
-                    if debugvgui == true then
-                        surface.SetDrawColor(mapvote_colortable.color_red)
-                        surface.DrawRect(0, 0, w, h)
-                    end
-                end
-
-                for mapindex, mapname in ipairs(SearchResultMaps) do
-                    local SpacerPanel = vgui.Create("DPanel", row)
-                    function SpacerPanel.Paint(_, w, h)
-                        if debugvgui == true then
-                            surface.SetDrawColor(mapvote_colortable.color_yellow)
-                            surface.DrawRect(0, 0, w, h)
-                        end
-                    end
-
-                    SpacerPanel:SetWide(RowGap)
-                    local VoteIcon = vgui.Create("SVoteIcon", Grid) -- requires parent only because of autorefresh being annoying
-                    VoteIcon:SetMap(mapname)
-                    VoteIcon:GetThumbnail()
-                    if MapVote.TrackingTables.PlayerVotes[mapname] then --
-                        local votertbl = KeyDictToArray(MapVote.TrackingTables.PlayerVotes[mapname])
-                        timer.Simple(0, function()
-                            -- why a 0 timer?
-                            VoteIcon:SetVoters(votertbl)
-                        end)
-                    end
-
-                    function VoteIcon.DoClick(_)
-                        print("hi")
-                        MapVote.Net.changeVote(mapIndex)
-                    end
-
-                    self.maps[mapname].panel = VoteIcon
-                    --VoteIcon:DownloadMap()
-                    VoteIcon:SetSize(IconSize, IconSize)
-                    Grid:SetRowHeight(IconSize)
-                    Grid:AddItem(VoteIcon)
-                    Grid:AddItem(SpacerPanel)
-                end
-
-                Grid:Show()
-                ScrollCanvas:SetTall(ScrollCanvas:GetTall() + self:GetExpandedSize())
-            end
-
-            function SearchResultsDropdown:FullyMinimizedHook()
-                if IsValid(self.Grid) then
-                    print("Removed")
-                    self.Grid:Remove()
-                end
-            end
+            SearchResultsDropdown = MakeDropdown(SearchResultMaps, "Search results")
         end
 
         local oldPaint = SearchBar.Paint

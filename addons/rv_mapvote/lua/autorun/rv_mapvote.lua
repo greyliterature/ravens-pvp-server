@@ -42,11 +42,15 @@ local oldIncludingForReferencing = _G["IncludingForReferencing"]
 _G["IncludingForReferencing"] = true
 local Modifiers = include("mapvote_includes/mapvote_modifiers.lua")
 _G["IncludingForReferencing"] = oldIncludingForReferencing
+for _, tbl in ipairs(Modifiers) do
+    if not tbl["SubChoices"]["None"] then tbl["SubChoices"]["None"] = "" end
+end
+
 --[[---------------------------------------------------
     Inits
 -----------------------------------------------------]]
 if SERVER then
-    MapVote = {
+    MapVote = MapVote or {
         IsInProgress = false,
         IsVoteDeferred = false,
         QueuedVoteTime = 1,
@@ -70,7 +74,7 @@ if SERVER then
     SetGlobal3("Float", "MapVote_VoteCancelRatio", MapVote.VoteCancelRatio)
     SetGlobal3("Float", "MapVote_UniversalRateLimit", MapVote.UniversalRateLimit)
 elseif CLIENT then
-    MapVote = {
+    MapVote = MapVote or {
         TrackingTables = {
             PlayerVotes = {},
             CategoryVotes = {},
@@ -397,8 +401,33 @@ if SERVER then
         return count
     end
 
+    util.AddNetworkString("MapVote_YouVotedForModifier")
+    local function NetworkPlayerVotedForModifier(ply, ModifierTitle, SubChoiceTitle, RemoveVote)
+        net.Start("MapVote_YouVotedForModifier")
+        -- the modifiertitle and subchoicetitle could be assumed from the client, but that's annoying logic for little gains
+        net.WriteString(ModifierTitle)
+        net.WriteString(SubChoiceTitle)
+        net.WriteBool((RemoveVote == true and true) or false)
+        --
+        net.Send(ply)
+    end
+
     MapVote.TrackingTables.ModifierVotes = {}
     local ModifierVoteTimes = {}
+    local function SetPlayerVotedForModifier(ply, ModifierTitle, SubChoiceTitle)
+        local LastModifierTitleVote, _ = next(MapVote.TrackingTables.ModifierVotes[ply])
+        local LastSubChoiceVote = MapVote.TrackingTables.ModifierVotes[ply][ModifierTitle]
+        local RemoveOrKeepVote = (LastSubChoiceVote ~= SubChoiceTitle and SubChoiceTitle) or nil
+        MapVote.TrackingTables.ModifierVotes[ply][ModifierTitle] = RemoveOrKeepVote
+        if LastSubChoiceVote then -- the old vote was changed, so send an update annoucnement
+            SetGlobal3("Int", "MapVote_Modifier_" .. ModifierTitle .. "_" .. LastSubChoiceVote, MapVote.GetSubChoiceVoteCount(LastModifierTitleVote, LastSubChoiceVote))
+        end
+
+        SetGlobal3("Int", "MapVote_Modifier_" .. ModifierTitle .. "_" .. SubChoiceTitle, MapVote.GetSubChoiceVoteCount(ModifierTitle, SubChoiceTitle))
+        NetworkPlayerVotedForModifier(ply, ModifierTitle, SubChoiceTitle, (RemoveOrKeepVote == nil and true) or false)
+        print(ply:Nick() .. " voted for modifer " .. ModifierTitle .. ", " .. SubChoiceTitle)
+    end
+
     util.AddNetworkString("MapVote_VoteForModifier")
     net.Receive("MapVote_VoteForModifier", function(_, ply)
         ModifierVoteTimes[ply] = ModifierVoteTimes[ply] or 0
@@ -408,14 +437,10 @@ if SERVER then
         end
 
         ModifierVoteTimes[ply] = CurTime()
-        MapVote.TrackingTables.ModifierVotes = MapVote.TrackingTables.ModifierVotes or {}
         MapVote.TrackingTables.ModifierVotes[ply] = MapVote.TrackingTables.ModifierVotes[ply] or {}
         --
         local ModifierTitle = net.ReadString()
         local VotedForSubChoice = net.ReadString()
-        local LastModifierTitleVote, _ = next(MapVote.TrackingTables.ModifierVotes[ply])
-        local LastSubChoiceVote = MapVote.TrackingTables.ModifierVotes[ply][ModifierTitle]
-        MapVote.TrackingTables.ModifierVotes[ply][ModifierTitle] = (LastSubChoiceVote ~= VotedForSubChoice and VotedForSubChoice) or nil
         local IsValidModifier = false
         for _, tbl in ipairs(Modifiers) do
             if tbl["Title"] == ModifierTitle and tbl["SubChoices"][VotedForSubChoice] then
@@ -425,11 +450,7 @@ if SERVER then
         end
 
         if IsValidModifier == false then return end
-        if LastSubChoiceVote then -- the old vote was changed, so send an update annoucnement
-            SetGlobal3("Int", "MapVote_Modifier_" .. ModifierTitle .. "_" .. LastSubChoiceVote, MapVote.GetSubChoiceVoteCount(LastModifierTitleVote, LastSubChoiceVote))
-        end
-
-        SetGlobal3("Int", "MapVote_Modifier_" .. ModifierTitle .. "_" .. VotedForSubChoice, MapVote.GetSubChoiceVoteCount(ModifierTitle, VotedForSubChoice))
+        SetPlayerVotedForModifier(ply, ModifierTitle, VotedForSubChoice)
     end)
 
     util.AddNetworkString("rv_mapvote_vote_map")
@@ -823,12 +844,34 @@ elseif CLIENT then
         return array
     end
 
+    --[[---------------------------------------------------
+    Modifiers
+    -----------------------------------------------------]]
+    local function VoteForModifier(ModifierTitle, SubChoiceTitle)
+        net.Start("MapVote_VoteForModifier")
+        net.WriteString(ModifierTitle)
+        net.WriteString(SubChoiceTitle)
+        net.SendToServer()
+    end
+
+    MapVote.TrackingTables.MyModifierVotes = {}
+    net.Receive("MapVote_YouVotedForModifier", function(_, _)
+        local VotedForModifier = net.ReadString()
+        local VotedForSubChoice = net.ReadString()
+        local RemoveVote = net.ReadBool()
+        print(RemoveVote)
+        MapVote.TrackingTables.MyModifierVotes[VotedForModifier] = (RemoveVote == false and VotedForSubChoice) or nil
+        PrintTable(MapVote.TrackingTables.MyModifierVotes)
+        print("wa")
+    end)
+
     -- col
     local color_cod_light_black = Color(35, 35, 35, 254)
     local color_cod_black = Color(0, 0, 0, 254)
     local color_cod_lighter_black = Color(0, 0, 0, 200)
     local color_transparentish_black = Color(0, 0, 0, 155)
     local color_green = Color(0, 128, 0)
+    local color_yellow = Color(128, 128, 0)
     --
     local SixtyFour = ScrH() * 0.059259999 -- basically 64
     local IconSize = ScrH() * 0.15
@@ -968,16 +1011,13 @@ elseif CLIENT then
                     local title = self.SubChoiceTitle
                     local VoteCount = GetGlobal3("MapVote_Modifier_" .. ModifierTitle .. "_" .. SubChoiceTitle, 0)
                     draw.SimpleText(title .. " - ", MapVote.iconFont(ModifierFontSize), SubChoiceTextMargin, h * 0.5, color_white, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
-                    draw.SimpleText(VoteCount, MapVote.iconFont(ModifierFontSize), SubChoiceTextMargin + MainTextW, h * 0.5, (SubChoiceTitle == HighestSubChoice and color_green) or color_white, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+                    local col = ((MapVote.TrackingTables.MyModifierVotes[ModifierTitle] and MapVote.TrackingTables.MyModifierVotes[ModifierTitle] == SubChoiceTitle and color_yellow) or (SubChoiceTitle == HighestSubChoice and color_green)) or color_white
+                    draw.SimpleText(VoteCount, MapVote.iconFont(ModifierFontSize), SubChoiceTextMargin + MainTextW, h * 0.5, col, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
                 end
 
                 function SubChoiceRect.OnMousePressed(self, keyCode)
                     if keyCode ~= MOUSE_LEFT then return end
-                    print("hi i was clicked")
-                    net.Start("MapVote_VoteForModifier")
-                    net.WriteString(ModifierTitle)
-                    net.WriteString(self.SubChoiceTitle)
-                    net.SendToServer()
+                    VoteForModifier(ModifierTitle, self.SubChoiceTitle)
                 end
 
                 --ModifierHeader.SubChoicePanels[#ModifierHeader.SubChoicePanels + 1] = SubChoiceRect

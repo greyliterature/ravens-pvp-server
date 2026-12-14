@@ -32,7 +32,7 @@ end
 
 local TriangHeight = ScrH() * 0.007
 local TriangLength = ScrW() * 0.004
-local ExponentialOffset = 3 -- counter approaching
+local ExponentialOffset = 0 -- counter approaching
 local offset = 0
 function PANEL:Init()
     --[[

@@ -328,13 +328,6 @@ if SERVER then
         net[(ply and "Send") or "Broadcast"](ply)
     end
 
-    util.AddNetworkString("MapVote_SendCancellers")
-    function MapVote.SendCancellers(ply)
-        net.Start("MapVote_SendCancellers")
-        net.WriteUInt(table.Count(MapVote.TrackingTables.PlayerSkipVotes), MAX_PLAYER_BITS)
-        net.Send(ply)
-    end
-
     util.AddNetworkString("MapVote_SendModifierVotes")
     function MapVote.SendModifierVotes(ply)
         net.Start("MapVote_SendModifierVotes")

@@ -1458,7 +1458,7 @@ if SERVER then
     end
 
     hook.Add("PlayerDisconnected", "MapVote_CheckForRTVOnDisconnect", function(_)
-        timer.Simple(0, function()
+        timer.Simple(0.1, function()
             local ShouldStartMapVote = CheckIfRTVFulfilled()
             if ShouldStartMapVote then
                 MapVote.StartVote()

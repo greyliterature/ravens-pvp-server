@@ -488,7 +488,6 @@ elseif CLIENT then
         MapVote[subbed] = tonumber(VarNewValue) -- should tonumber this with an if statement probably
     end)
 
-    local MapVoteWinnersTable = {}
     local EndDate = 0
     net.Receive("MapVote_VoteStarted", function(_, _)
         EndDate = net.ReadFloat()
@@ -525,16 +524,16 @@ elseif CLIENT then
 
         MapVote.TrackingTables.PlayerVotes[MapName][ply] = (RemoveVote == false and true) or nil
         ----
-        MapVoteWinnersTable = {}
+        MapVote.TrackingTables.MapVoteWinnersTable = {}
         for mapname, tbl in pairs(MapVote.TrackingTables.PlayerVotes) do
             local Count = table.Count(tbl)
             if Count == 0 then continue end
             local NewIndex = table.insert(MapVoteWinnersTable, {})
-            MapVoteWinnersTable[NewIndex]["Count"] = Count
-            MapVoteWinnersTable[NewIndex]["MapName"] = mapname
+            MapVote.TrackingTables.MapVoteWinnersTable[NewIndex]["Count"] = Count
+            MapVote.TrackingTables.MapVoteWinnersTable[NewIndex]["MapName"] = mapname
         end
 
-        table.sort(MapVoteWinnersTable, function(a, b)
+        table.sort(MapVote.TrackingTables.MapVoteWinnersTable, function(a, b)
             --
             return a.Count > b.Count
         end)
@@ -969,14 +968,14 @@ elseif CLIENT then
         function WinnersHeader.Paint(_, w, h)
             surface.SetDrawColor(color_cod_black)
             surface.DrawRect(0, 0, w, h)
-            if #MapVoteWinnersTable == 0 then return end
+            if #MapVote.TrackingTables.MapVoteWinnersTable == 0 then return end
             local WinnerConcat = ""
             local MAXWINNERS = 3
-            for i, tbl in ipairs(MapVoteWinnersTable) do
+            for i, tbl in ipairs(MapVote.TrackingTables.MapVoteWinnersTable) do
                 if i > MAXWINNERS then break end
                 local MapName = tbl["MapName"]
                 local Count = tbl["Count"]
-                WinnerConcat = WinnerConcat .. MapName .. ": " .. Count .. ((#MapVoteWinnersTable > 1 and ", ") or "")
+                WinnerConcat = WinnerConcat .. MapName .. ": " .. Count .. ((#MapVote.TrackingTables.MapVoteWinnersTable > 1 and ", ") or "")
             end
 
             draw.SimpleText("Winners: " .. WinnerConcat, MapVote.iconFont(20), 0 + TextMargin, h * 0.5, color_white, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)

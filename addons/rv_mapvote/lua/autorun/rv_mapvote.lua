@@ -1123,24 +1123,27 @@ elseif CLIENT then
             UncategorizedMapsDict[map] = true
         end
 
-        local function MakeDropdown(Maps, CategoryTitle)
-            local DropDown = vgui.Create("SDropDown", VoteFrame)
-            DropDown:Dock(TOP)
-            DropDown:SetWide(VoteFrame:GetWide())
-            DropDown:DockMargin(0, 0, 0, TopDropDock)
-            DropDown:SetTall(SixtyFour * 0.5)
-            DropDown:SetCategoryTitle(CategoryTitle)
-            DropDown:SetBackgroundColor(color_cod_lighter_black)
-            DropDown:SetMaps(Maps)
-            local RowCount = CalculateRowCount(IconSize + RowGap, DropDown:GetWide(), #Maps)
+        local VoteIcons = {}
+        local function MakeDropdown(CategoryTitle, Maps)
+            local Dropdown = vgui.Create("SDropDown", VoteFrame)
+            Dropdown:Dock(TOP)
+            Dropdown:SetWide(VoteFrame:GetWide())
+            Dropdown:DockMargin(0, 0, 0, TopDropDock)
+            Dropdown:SetTall(SixtyFour * 0.5)
+            Dropdown:SetCategoryTitle(CategoryTitle)
+            Dropdown:SetBackgroundColor(color_cod_lighter_black)
+            Dropdown:SetMaps(Maps)
+            Dropdown.CanExpand = #Maps > 0
+            Dropdown:SetMaps(Maps)
+            local RowCount = CalculateRowCount(IconSize + RowGap, Dropdown:GetWide(), #Maps)
             local ExpandedSize = RowCount * IconSize + (RowCount - 1) * RowGap + RowGap
-            DropDown:SetExpandedSize(ExpandedSize)
-            function DropDown:FullyExpandedHook()
+            Dropdown:SetExpandedSize(ExpandedSize)
+            function Dropdown:FullyExpandedHook()
                 if IsValid(self.Grid) then return end
                 local Grid = vgui.Create("SGrid", self.Drop)
                 Grid:SetOverallAlignment(SGRID_ALIGN_LEFT)
                 Grid:DockMargin(RowGap, RowGap, 0, RowGap)
-                Grid:SetWide(self:GetWide())
+                Grid:SetWide(Dropdown:GetWide())
                 Grid:Dock(TOP)
                 self.Grid = Grid
                 function Grid.Paint(_, w, h)
@@ -1148,6 +1151,10 @@ elseif CLIENT then
                         surface.SetDrawColor(mapvote_colortable.color_red)
                         surface.DrawRect(0, 0, w, h)
                     end
+                end
+
+                if Title == "My Favorites" then -- allows favorites table specifically to be dynamic
+                    Maps = tbl["Maps"]
                 end
 
                 for mapindex, mapname in ipairs(Maps) do
@@ -1163,6 +1170,7 @@ elseif CLIENT then
                     local VoteIcon = vgui.Create("SVoteIcon", Grid) -- requires parent only because of autorefresh being annoying
                     VoteIcon:SetMap(mapname)
                     VoteIcon:GetThumbnail()
+                    VoteIcons[#VoteIcons + 1] = VoteIcon
                     if MapVote.TrackingTables.PlayerVotes[mapname] then --
                         local votertbl = KeyDictToArray(MapVote.TrackingTables.PlayerVotes[mapname])
                         timer.Simple(0, function()
@@ -1171,6 +1179,63 @@ elseif CLIENT then
                         end)
                     end
 
+                    local AlreadyFavorited = MyFavoritesDict[mapname]
+                    local NewHeartImage = (not AlreadyFavorited and "icon16/heart_add.png") or "icon16/heart_delete.png"
+                    VoteIcon.QueuedHeartImage = NewHeartImage
+                    function VoteIcon.OnHeartPress()
+                        AlreadyFavorited = MyFavoritesDict[mapname]
+                        if AlreadyFavorited == true then -- removing from favorites
+                            MyFavoritesDict[mapname] = nil
+                            UpdateFavorites()
+                            local CurrentlyInFavoritesCategory = Title == "My Favorites"
+                            if CurrentlyInFavoritesCategory then --
+                                local PanelIndex = 2
+                                for j, itemtbl in ipairs(Grid.Items) do
+                                    local panel = itemtbl[1]
+                                    if panel == VoteIcon then
+                                        PanelIndex = j
+                                        break
+                                    end
+                                end
+
+                                local LastSpacerPanel = Grid.Items[PanelIndex + 1][1]
+                                Grid:RemoveItem(VoteIcon)
+                                Grid:RemoveItem(LastSpacerPanel)
+                                print("Removed " .. mapname .. " from favorites")
+                            end
+                        else -- adding to favorites
+                            MyFavoritesDict[mapname] = true
+                            UpdateFavorites()
+                            print("Added " .. mapname .. " to favorites")
+                        end
+
+                        ----
+                        MapVote.Categories[1]["Maps"] = KeyDictToArray(MyFavoritesDict)
+                        ----
+                        NewHeartImage = (not AlreadyFavorited and "icon16/heart_delete.png") or "icon16/heart_add.png"
+                        for _, icon in ipairs(VoteIcons) do
+                            if not IsValid(icon) then -- is this possible?
+                                continue
+                            end
+
+                            if icon:GetMapName() == mapname then icon.Heart:SetImage(NewHeartImage) end
+                        end
+
+                        local FavoritesDropDown = MapVote.DropDowns["My Favorites"]
+                        if not IsValid(FavoritesDropDown) then return end
+                        local FavoriteMaps = MapVote.Categories[1]["Maps"]
+                        -- updating the favorites grid live is too annoying to handle
+                        FavoritesDropDown:SetMaps(FavoriteMaps) -- the favorites table was updated
+                        local NewRowCount = CalculateRowCount(IconSize + RowGap, FavoritesDropDown:GetWide(), #FavoriteMaps)
+                        local NewExpandedSize = NewRowCount * IconSize + (NewRowCount - 1) * RowGap + RowGap
+                        FavoritesDropDown:SetExpandedSize(NewExpandedSize + FavoritesDropDown:GetMinimizedSize())
+                        PrintTable(FavoriteMaps)
+                        print("HEEEEEEEEEEEEEEEEEEEEEEEEE")
+                        FavoritesDropDown.CanExpand = #FavoriteMaps > 0
+                        if FavoritesDropDown.CanExpand == false then FavoritesDropDown:Minimize() end
+                    end
+
+                    if not self.maps[mapname] then continue end
                     self.maps[mapname].panel = VoteIcon
                     --VoteIcon:DownloadMap()
                     VoteIcon:SetSize(IconSize, IconSize)
@@ -1183,17 +1248,17 @@ elseif CLIENT then
                 ScrollCanvas:SetTall(ScrollCanvas:GetTall() + self:GetExpandedSize())
             end
 
-            function DropDown:FullyMinimizedHook()
+            function Dropdown:FullyMinimizedHook()
                 if IsValid(self.Grid) then
                     print("Removed")
                     self.Grid:Remove()
                 end
+
+                ScrollCanvas:SetTall(math.max(VoteFrame:GetTall(), ScrollCanvas:GetTall() - self:GetExpandedSize()))
             end
-            return DropDown
+            return Dropdown
         end
 
-        MapVote.DropDowns = {}
-        local VoteIcons = {}
         local function MakeDropdowns()
             for k, dropdown in pairs(MapVote.DropDowns) do
                 dropdown:Remove()
@@ -1203,25 +1268,18 @@ elseif CLIENT then
             for i, tbl in ipairs(MapVote.Categories) do
                 local Title = tbl["Title"]
                 local Maps = tbl["Maps"]
-                local DropDown = vgui.Create("SDropDown", VoteFrame)
-                DropDown:Dock(TOP)
-                DropDown:SetWide(VoteFrame:GetWide())
-                DropDown:DockMargin(0, 0, 0, TopDropDock)
-                DropDown:SetTall(SixtyFour * 0.5)
-                DropDown:SetCategoryTitle(Title)
-                DropDown:SetBackgroundColor(color_cod_lighter_black)
                 -- Remove invalid maps (the categories are defined by the client technically, so there can be leftover invalid maps)
                 local MapDict = MapVote.GetMapDict()
                 for j = #Maps, 1, -1 do
                     local map = Maps[j]
                     if not MapDict[map] then --
-                        print(map .. " isn't valid, removing from favorites category")
+                        print(map .. " isn't valid, removing from " .. Title .. " category")
                         table.remove(Maps, j)
                     end
                 end
 
-                if Title ~= "Uncategorized" then
-                    for _, map in ipairs(Maps) do
+                if CategoryTitle ~= "Uncategorized" then
+                    for _, map in ipairs(Maps) do -- removing from uncategorizedmapsdict, which is how Uncategorized dropdown knows what to  put there
                         UncategorizedMapsDict[map] = nil
                     end
                 else
@@ -1232,132 +1290,11 @@ elseif CLIENT then
                     end
                 end
 
-                DropDown:SetMaps(Maps)
-                DropDown.CanExpand = #Maps > 0
-                MapVote.DropDowns[Title] = DropDown
-                local RowCount = CalculateRowCount(IconSize + RowGap, DropDown:GetWide(), #Maps)
+                local Dropdown = MakeDropdown(Title, Maps)
+                MapVote.DropDowns[Title] = Dropdown
+                local RowCount = CalculateRowCount(IconSize + RowGap, Dropdown:GetWide(), #Maps)
                 local ExpandedSize = RowCount * IconSize + (RowCount - 1) * RowGap + RowGap
-                DropDown:SetExpandedSize(ExpandedSize)
-                function DropDown:FullyExpandedHook()
-                    if IsValid(self.Grid) then return end
-                    local Grid = vgui.Create("SGrid", self.Drop)
-                    Grid:SetOverallAlignment(SGRID_ALIGN_LEFT)
-                    Grid:DockMargin(RowGap, RowGap, 0, RowGap)
-                    Grid:SetWide(DropDown:GetWide())
-                    Grid:Dock(TOP)
-                    self.Grid = Grid
-                    function Grid.Paint(_, w, h)
-                        if debugvgui == true then
-                            surface.SetDrawColor(mapvote_colortable.color_red)
-                            surface.DrawRect(0, 0, w, h)
-                        end
-                    end
-
-                    if Title == "My Favorites" then Maps = tbl["Maps"] end
-                    for mapindex, mapname in ipairs(Maps) do
-                        local SpacerPanel = vgui.Create("DPanel", row)
-                        function SpacerPanel.Paint(_, w, h)
-                            if debugvgui == true then
-                                surface.SetDrawColor(mapvote_colortable.color_yellow)
-                                surface.DrawRect(0, 0, w, h)
-                            end
-                        end
-
-                        SpacerPanel:SetWide(RowGap)
-                        local VoteIcon = vgui.Create("SVoteIcon", Grid) -- requires parent only because of autorefresh being annoying
-                        VoteIcon:SetMap(mapname)
-                        VoteIcon:GetThumbnail()
-                        VoteIcons[#VoteIcons + 1] = VoteIcon
-                        if MapVote.TrackingTables.PlayerVotes[mapname] then --
-                            local votertbl = KeyDictToArray(MapVote.TrackingTables.PlayerVotes[mapname])
-                            timer.Simple(0, function()
-                                -- why a 0 timer?
-                                VoteIcon:SetVoters(votertbl)
-                            end)
-                        end
-
-                        local AlreadyFavorited = MyFavoritesDict[mapname]
-                        local NewHeartImage = (not AlreadyFavorited and "icon16/heart_add.png") or "icon16/heart_delete.png"
-                        VoteIcon.QueuedHeartImage = NewHeartImage
-                        function VoteIcon.OnHeartPress()
-                            AlreadyFavorited = MyFavoritesDict[mapname]
-                            if AlreadyFavorited == true then -- removing from favorites
-                                MyFavoritesDict[mapname] = nil
-                                UpdateFavorites()
-                                local CurrentlyInFavoritesCategory = Title == "My Favorites"
-                                if CurrentlyInFavoritesCategory then --
-                                    local PanelIndex = 2
-                                    for j, itemtbl in ipairs(Grid.Items) do
-                                        local panel = itemtbl[1]
-                                        if panel == VoteIcon then
-                                            PanelIndex = j
-                                            break
-                                        end
-                                    end
-
-                                    local LastSpacerPanel = Grid.Items[PanelIndex + 1][1]
-                                    Grid:RemoveItem(VoteIcon)
-                                    Grid:RemoveItem(LastSpacerPanel)
-                                    print("Removed " .. mapname .. " from favorites")
-                                end
-                            else -- adding to favorites
-                                MyFavoritesDict[mapname] = true
-                                UpdateFavorites()
-                                print("Added " .. mapname .. " to favorites")
-                            end
-
-                            ----
-                            MapVote.Categories[1]["Maps"] = KeyDictToArray(MyFavoritesDict)
-                            ----
-                            NewHeartImage = (not AlreadyFavorited and "icon16/heart_delete.png") or "icon16/heart_add.png"
-                            for _, icon in ipairs(VoteIcons) do
-                                if not IsValid(icon) then -- is this possible?
-                                    continue
-                                end
-
-                                if icon:GetMapName() == mapname then icon.Heart:SetImage(NewHeartImage) end
-                            end
-
-                            local FavoritesDropDown = MapVote.DropDowns["My Favorites"]
-                            if not IsValid(FavoritesDropDown) then return end
-                            local FavoriteMaps = MapVote.Categories[1]["Maps"]
-                            -- updating the favorites grid live is too annoying to handle
-                            FavoritesDropDown:SetMaps(FavoriteMaps) -- the favorites table was updated
-                            local NewRowCount = CalculateRowCount(IconSize + RowGap, FavoritesDropDown:GetWide(), #FavoriteMaps)
-                            local NewExpandedSize = NewRowCount * IconSize + (NewRowCount - 1) * RowGap + RowGap
-                            FavoritesDropDown:SetExpandedSize(NewExpandedSize + FavoritesDropDown:GetMinimizedSize())
-                            PrintTable(FavoriteMaps)
-                            print("HEEEEEEEEEEEEEEEEEEEEEEEEE")
-                            FavoritesDropDown.CanExpand = #FavoriteMaps > 0
-                            if FavoritesDropDown.CanExpand == false then FavoritesDropDown:Minimize() end
-                        end
-
-                        function VoteIcon.DoClick(_)
-                            print("hi")
-                            MapVote.Net.changeVote(mapIndex)
-                        end
-
-                        if not self.maps[mapname] then continue end
-                        self.maps[mapname].panel = VoteIcon
-                        --VoteIcon:DownloadMap()
-                        VoteIcon:SetSize(IconSize, IconSize)
-                        Grid:SetRowHeight(IconSize)
-                        Grid:AddItem(VoteIcon)
-                        Grid:AddItem(SpacerPanel)
-                    end
-
-                    Grid:Show()
-                    ScrollCanvas:SetTall(ScrollCanvas:GetTall() + self:GetExpandedSize())
-                end
-
-                function DropDown:FullyMinimizedHook()
-                    if IsValid(self.Grid) then
-                        print("Removed")
-                        self.Grid:Remove()
-                    end
-
-                    ScrollCanvas:SetTall(math.max(VoteFrame:GetTall(), ScrollCanvas:GetTall() - self:GetExpandedSize()))
-                end
+                Dropdown:SetExpandedSize(ExpandedSize)
             end
         end
 
@@ -1424,7 +1361,7 @@ elseif CLIENT then
                 end
             end
 
-            SearchResultsDropdown = MakeDropdown(SearchResultMaps, "Search results")
+            SearchResultsDropdown = MakeDropdown("Search results", SearchResultMaps)
         end
 
         local oldPaint = SearchBar.Paint

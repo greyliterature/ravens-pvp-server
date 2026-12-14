@@ -62,8 +62,7 @@ if SERVER then
         UniversalRateLimit = 0.1,
         VoteCancelRatio = 0.75,
         TrackingTables = {
-                        PlayerVotes = {},
-
+            PlayerVotes = {},
             PlayerSkipVotes = {},
         }
     }
@@ -241,7 +240,10 @@ if SERVER then
     end
 
     function MapVote.ResetVotes()
-        MapVote.TrackingTables = {}
+        for _, tbl in ipairs(MapVote.TrackingTables) do
+            tbl = {}
+        end
+
         MapVote.ResetGlobal3Vars()
     end
 
@@ -392,7 +394,7 @@ if SERVER then
         end
 
         hook.Run("MapVote_PlayerVotedForMap", self, MapName, RemoveVote)
-        MapVote.PlayerVotes[self] = (RemoveVote == false and MapName) or nil
+        MapVote.TrackingTables.PlayerVotes[self] = (RemoveVote == false and MapName) or nil
         print(self:Nick() .. ((RemoveVote == false and " voted for ") or " cleared vote of ") .. MapName)
         net.Start("MapVote_votemap_announcement")
         net.WriteBool(RemoveVote)

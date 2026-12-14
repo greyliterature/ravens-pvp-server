@@ -71,6 +71,7 @@ if SERVER then
         }
     }
 
+    MapVote.IsInProgress = false
     SetGlobal3("Float", "MapVote_VoteCancelRatio", MapVote.VoteCancelRatio)
     SetGlobal3("Float", "MapVote_UniversalRateLimit", MapVote.UniversalRateLimit)
 elseif CLIENT then
@@ -87,11 +88,14 @@ end
 --[[---------------------------------------------------
     Some shared stuff (move more things here later)
 -----------------------------------------------------]]
-function MapVote.ResetVotes()
-    for k, _ in pairs(MapVote.TrackingTables) do
-        MapVote.TrackingTables[k] = {}
+function table.DestroyValues(tbl)
+    for k, _ in pairs(tbl) do
+        tbl[k] = {}
     end
+end
 
+function MapVote.ResetVotes()
+    table.DestroyValues(MapVote.TrackingTables)
     if SERVER then MapVote.ResetGlobal3Vars() end
 end
 
@@ -99,9 +103,13 @@ end
     Rest
 -----------------------------------------------------]]
 if SERVER then
-    function MapVote.DeferVote(time) -- this is used when a vote is started in the middle of something important, like duels. it will then be started when everything is in order using mapvote.releasequeue()
+    function MapVote.DeferVote(time, err) -- this is used when a vote is started in the middle of something important, like duels. it will then be started when everything is in order using mapvote.releasequeue()
         MapVote.IsVoteDeferred = true
         MapVote.DeferredVoteTime = time
+        if err then
+            PrintMessage(HUD_PRINTTALK, "Map vote deferred")
+            return
+        end
     end
 
     function MapVote.ReleaseQueue()
@@ -116,9 +124,10 @@ if SERVER then
     end
 
     function MapVote.StartVote(time)
-        local ShouldDeferVote = hook.Run("MapVote_ShouldDeferVote")
+        table.DestroyValues(RTV.TrackingTables)
+        local ShouldDeferVote, err = hook.Run("MapVote_ShouldDeferVote")
         if ShouldDeferVote == true then
-            MapVote.DeferVote(time)
+            MapVote.DeferVote(time, err)
             return
         end
 
@@ -143,6 +152,10 @@ if SERVER then
         MapVote.IsInProgress = true
         MapVote.SendMapList()
         SetGlobal3("Float", "MapVote_VoteDate", EndDate)
+        timer.Simple(0, function()
+            --
+            ChatPrintColor({"COLOR_CSGO_VERYGREEN", "Map vote started"})
+        end)
     end
 
     function MapVote.CancelVote() -- alias for stopmapvote ulx command
@@ -281,22 +294,25 @@ if SERVER then
             return
         end
 
-        MapVote.IsInProgress = false
-        local PlayableMaps = MapVote.GetMapList()
-        local FallbackMap = PlayableMaps[math.random(1, #PlayableMaps)]
-        local WinningMaps = MapVote.GetWinningMap() -- its a table, since there can be ties
-        local RandomWinningMap = (WinningMaps and WinningMaps[math.random(1, #WinningMaps)]) or nil
-        print("MapVote: " .. ((RandomWinningMap == nil and "Falling back ") or "Changing ") .. "map to " .. (RandomWinningMap or FallbackMap))
+        --
         net.Start("MapVote_VoteEnded")
         net.WriteBool(CanceledMessage ~= nil)
-        --net.WriteString(RandomWinningMap or FallbackMap or "") -- this isnt necessary
         net.Broadcast()
-        timer.Remove("MapVote_VoteFinishTimer")
+        --
+        MapVote.IsInProgress = false
+        SetGlobal3("Float", "MapVote_VoteDate", 0) -- 0 inferred by client as basically not in progress
         if CanceledMessage then --
             PrintMessage(HUD_PRINTTALK, CanceledMessage)
             return
         end
 
+        local PlayableMaps = MapVote.GetMapList()
+        local FallbackMap = PlayableMaps[math.random(1, #PlayableMaps)]
+        local WinningMaps = MapVote.GetWinningMap() -- its a table, since there can be ties
+        local RandomWinningMap = (WinningMaps and WinningMaps[math.random(1, #WinningMaps)]) or nil
+        print("MapVote: " .. ((RandomWinningMap == nil and "Falling back ") or "Changing ") .. "map to " .. (RandomWinningMap or FallbackMap))
+        --net.WriteString(RandomWinningMap or FallbackMap or "") -- this isnt necessary
+        timer.Remove("MapVote_VoteFinishTimer")
         local ModifierTableForJSON = {}
         for _, tbl in ipairs(Modifiers) do
             local modifiername = tbl["Title"]
@@ -1397,3 +1413,122 @@ elseif CLIENT then
 end
 
 RunConsoleCommand("startmapvote", 5000)
+--[[---------------------------------------------------
+    RTV system
+-----------------------------------------------------]]
+if SERVER then
+    -- would there be any use in this table being global? probably not
+    RTV = {
+        Ratio = 0.66,
+        TrackingTables = {
+            RTVVoters = {} -- internally handled
+        },
+        RequiredUpTime = 120,
+        MinimumPlayers = 2,
+    }
+
+    local RTVCommands = {
+        ["!rtv"] = true,
+        ["rtv"] = true,
+        ["!rockthevote"] = true,
+        ["rockthevote"] = true,
+        ["!changemap"] = true,
+    }
+
+    local UnRTVCommands = {
+        ["unrtv"] = true,
+        ["!unrtv"] = true,
+    }
+
+    local function CheckIfRTVFulfilled()
+        local RTVFulfilled = table.Count(RTV.TrackingTables.RTVVoters) >= math.ceil(#player.GetAll() * RTV.Ratio)
+        print(table.Count(RTV.TrackingTables.RTVVoters), math.ceil(#player.GetAll() * RTV.Ratio))
+        return RTVFulfilled
+    end
+
+    local function UnRTV(ply)
+        if not RTV.TrackingTables.RTVVoters[ply] then return end
+        RTV.TrackingTables.RTVVoters[ply] = nil
+        if MapVote.IsInProgress == true then
+            ChatPrintColor({"A mapvote is already in progress"}, ply)
+            return
+        end
+
+        ChatPrintColor({"COLOR_CSGO_GREEN", "Un-RTVed."}, ply)
+    end
+
+    hook.Add("PlayerDisconnected", "MapVote_CheckForRTVOnDisconnect", function(_)
+        timer.Simple(0, function()
+            local ShouldStartMapVote = CheckIfRTVFulfilled()
+            if ShouldStartMapVote then
+                MapVote.StartVote()
+                return
+            end
+        end)
+    end)
+
+    local function VoteForRTV(ply)
+        if #player.GetAll() < RTV.MinimumPlayers then
+            ChatPrintColor({RTV.MinimumPlayers .. " or more players needed to change maps"}, ply)
+            return
+        end
+
+        if MapVote.IsInProgress == true then
+            ChatPrintColor({"A mapvote is already in progress"}, ply)
+            return
+        end
+
+        if CurTime() < RTV.RequiredUpTime then
+            local NiceTime = string.NiceTime(RTV.RequiredUpTime - CurTime())
+            ChatPrintColor({"Cannot change maps for another " .. NiceTime}, ply)
+            return
+        end
+
+        if RTV.TrackingTables.RTVVoters[ply] then
+            ChatPrintColor({"COLOR_CSGO_WHITE", "You have already voted to change the map! Count: ", "(", "COLOR_CSGO_GREEN", table.Count(RTV.TrackingTables.RTVVoters), "COLOR_CSGO_WHITE", " / ", "COLOR_CSGO_GREEN", math.ceil(#player.GetAll() * RTV.Ratio), "COLOR_CSGO_WHITE", ")"}, ply)
+            return
+        end
+
+        RTV.TrackingTables.RTVVoters[ply] = true
+        ChatPrintColor({"COLOR_CSGO_WHITE", ply:Nick() .. " has voted to change the map ", "COLOR_CSGO_WHITE", "(", "COLOR_CSGO_GREEN", table.Count(RTV.TrackingTables.RTVVoters), "COLOR_CSGO_WHITE", " / ", "COLOR_CSGO_GREEN", math.ceil(#player.GetAll() * RTV.Ratio), "COLOR_CSGO_WHITE", ")"})
+        local ShouldStartMapVote = CheckIfRTVFulfilled()
+        if ShouldStartMapVote then
+            MapVote.StartVote()
+            return
+        end
+    end
+
+    hook.Add("PlayerSay", "MapVote_RTVSystemCommands", function(ply, text, teamChat)
+        local lowercase = string.lower(text)
+        local split = string.Split(lowercase, " ") --
+        local command = split[1]
+        if RTVCommands[command] then
+            VoteForRTV(ply)
+        elseif UnRTVCommands[command] then
+            UnRTV(ply)
+        end
+    end)
+
+    local ConCommandRateLimit = 1
+    local ConCommandRateLimitTracking = {}
+    concommand.Add("rtv_start", function(ply, cmd, args, argstr)
+        ConCommandRateLimitTracking[ply] = ConCommandRateLimitTracking[ply] or 0
+        if ConCommandRateLimitTracking[ply] + ConCommandRateLimit > CurTime() then return end
+        ConCommandRateLimitTracking[ply] = CurTime()
+        ----
+        VoteForRTV(ply)
+    end)
+
+    concommand.Add("unrtv", function(ply, cmd, args, argstr)
+        ConCommandRateLimitTracking[ply] = ConCommandRateLimitTracking[ply] or 0
+        if ConCommandRateLimitTracking[ply] + ConCommandRateLimit > CurTime() then return end
+        ConCommandRateLimitTracking[ply] = CurTime()
+        ----
+        UnRTV(ply)
+    end)
+elseif CLIENT then
+    colortable["color_csgo_white"] = Color(252, 252, 252)
+    colortable["color_csgo_green"] = Color(173, 254, 91)
+    colortable["color_csgo_verygreen"] = Color(65, 246, 45)
+    colortable["color_csgo_purple"] = Color(200, 41, 163)
+end

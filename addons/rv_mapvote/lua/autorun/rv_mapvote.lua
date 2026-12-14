@@ -1171,11 +1171,6 @@ elseif CLIENT then
                         end)
                     end
 
-                    function VoteIcon.DoClick(_)
-                        print("hi")
-                        MapVote.Net.changeVote(mapIndex)
-                    end
-
                     self.maps[mapname].panel = VoteIcon
                     --VoteIcon:DownloadMap()
                     VoteIcon:SetSize(IconSize, IconSize)

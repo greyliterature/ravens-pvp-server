@@ -16,7 +16,6 @@ end)
 
 ----
 local debugvgui = false
---
 local mapvote_colortable = nil
 if CLIENT and debugvgui == true then
     mapvote_colortable = {}
@@ -36,10 +35,13 @@ if SERVER then
     file.Write("mapvote/modifiers.txt", "") -- empty file so initpostentity isnt run old modifiers 
 end
 
-local oldIncludingForReferencinge = _G["IncludingForReferencing"]
+local oldIncludingForReferencing = _G["IncludingForReferencing"]
 _G["IncludingForReferencing"] = true
 local Modifiers = include("mapvote_includes/mapvote_modifiers.lua")
-_G["IncludingForReferencing"] = oldIncludingForReferencinge
+_G["IncludingForReferencing"] = oldIncludingForReferencing
+--[[---------------------------------------------------
+    Inits
+-----------------------------------------------------]]
 if SERVER then
     MapVote = {
         IsInProgress = false,
@@ -61,7 +63,29 @@ if SERVER then
             MapDict = {},
         }
     }
+elseif CLIENT then
+    MapVote = {
+        TrackingTables = {
+            PlayerVotes = {},
+            CategoryVotes = {},
+            MapDict = {},
+            MapVoteWinnersTable = {},
+        }
+    }
+end
 
+--[[---------------------------------------------------
+    Some shared stuff (move more things here later)
+-----------------------------------------------------]]
+function MapVote.ResetVotes()
+    for k, _ in pairs(MapVote.TrackingTables) do
+        MapVote.TrackingTables[k] = {}
+    end
+
+    if SERVER then MapVote.ResetGlobal3Vars() end
+end
+
+if SERVER then
     SetGlobal3("Float", "MapVote_VoteCancelRatio", MapVote.VoteCancelRatio)
     SetGlobal3("Float", "MapVote_UniversalRateLimit", MapVote.UniversalRateLimit)
     ErrorNoHalt("you should finish the defer vote function")
@@ -220,14 +244,6 @@ if SERVER then
     function MapVote.ResetGlobal3Vars()
         SetGlobal3("Int", "MapVote_NumberOfCancellers", 0)
         ResetModifierNetworkedVars()
-    end
-
-    function MapVote.ResetVotes()
-        for k, _ in pairs(MapVote.TrackingTables) do
-            MapVote.TrackingTables[k] = {}
-        end
-
-        MapVote.ResetGlobal3Vars()
     end
 
     util.AddNetworkString("MapVote_VoteEnded")
@@ -438,15 +454,6 @@ elseif CLIENT then
         MapVote.Panel:Remove()
     end
 
-    MapVote = {
-        TrackingTables = {
-            PlayerVotes = {},
-            CategoryVotes = {},
-            MapDict = {},
-            MapVoteWinnersTable = {},
-        }
-    }
-
     --[[-------------------------------------------------------
         LOGIC / HELPER STUFF
     ---------------------------------------------------------]]
@@ -474,6 +481,12 @@ elseif CLIENT then
     end)
 
     local EndDate = 0
+    function MapVote.StartVote()
+        MapVote.ResetVotes()
+        MapVote.OpenMenu(EndDate)
+        hook.Run("MapVote_VoteStarted")
+    end
+
     hook.Add("InitGlobal3Vars", "InitVoteStatus", function(VarType, VarIndex, VarNewValue)
         if VarIndex ~= "MapVote_VoteDate" then return end
         EndDate = VarNewValue
@@ -481,8 +494,7 @@ elseif CLIENT then
             return
         end
 
-        MapVote.OpenMenu(EndDate)
-        hook.Run("MapVote_VoteStarted")
+        MapVote.StartVote()
     end)
 
     hook.Add("Global3VarChanged", "UpdateVoteStatus", function(VarType, VarIndex, VarNewValue)
@@ -492,8 +504,7 @@ elseif CLIENT then
             return
         end
 
-        MapVote.OpenMenu(EndDate)
-        hook.Run("MapVote_VoteStarted")
+        MapVote.StartVote()
     end)
 
     net.Receive("MapVote_SendMapList", function(_, _)

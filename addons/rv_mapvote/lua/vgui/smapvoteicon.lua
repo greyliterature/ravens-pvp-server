@@ -132,6 +132,7 @@ function PANEL:Init()
     self.Grid:Dock(FILL)
     self.Grid:SetOverallAlignment(SGRID_ALIGN_RIGHT)
     self.PlayerAvatars = {}
+    self.BeforeFirstThink = true
     function self.Grid.Paint(_, w, h)
         if debugvgui == true then
             surface.SetDrawColor(mapvote_colortable.color_transparentishpurple)
@@ -165,6 +166,13 @@ function PANEL:Init()
     end
 
     self.MapNamePanel = MapNamePanel
+end
+
+function PANEL:Think()
+    if not self.BeforeFirstThink or not self.QueuedVoters then return end
+    if self.Grid:GetWide() <= 0 or self.Grid:GetTall() <= 0 then return end
+    self.BeforeFirstThink = nil
+    self:SetVoters(self.QueuedVoters)
 end
 
 function PANEL:OnHeartPress()

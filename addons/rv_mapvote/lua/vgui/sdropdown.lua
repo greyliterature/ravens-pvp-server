@@ -32,7 +32,6 @@ end
 
 local TriangHeight = ScrH() * 0.007
 local TriangLength = ScrW() * 0.004
-local ExponentialOffset = 0 -- counter approaching
 local offset = 0
 function PANEL:Init()
     --[[
@@ -58,11 +57,11 @@ function PANEL:Init()
     self.CanExpand = true
     function self.Head.Paint(_, w, h)
         surface.SetDrawColor(color_black)
-        surface.DrawRect(0, 0, w, self:GetMinimizedSize() + ExponentialOffset)
+        surface.DrawRect(0, 0, w, self:GetMinimizedSize())
         surface.SetDrawColor(self:GetBackgroundColor())
-        surface.DrawRect(0, self:GetMinimizedSize() + ExponentialOffset, w, h) -- this math here is wrong possibly, i think its drawing under the minimized box, but it doesnt matter, since its drawn over anyway
+        surface.DrawRect(0, self:GetMinimizedSize(), w, h) -- this math here is wrong possibly, i think its drawing under the minimized box, but it doesnt matter, since its drawn over anyway
         surface.SetDrawColor(color_white)
-        draw.SimpleText(self:GetCategoryTitle(), iconFont(23), w * 0.01, (self.MinimizedSize + ExponentialOffset) * 0.5, color_white, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+        draw.SimpleText(self:GetCategoryTitle(), iconFont(23), w * 0.01, self.MinimizedSize * 0.5, color_white, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
         if not self.DropDownTriangleTable[1].x then -- simple check
             return
         end
@@ -89,16 +88,16 @@ function PANEL:GetMinimizedSize() -- the size of the top dropdown "frame" (not r
 end
 
 function PANEL:SetExpandedSize(tallness)
-    self.ExpandedSize = tallness + ExponentialOffset
+    self.ExpandedSize = tallness
 end
 
 function PANEL:PerformLayout(width, tallness)
     self.DropDownTriangleTable[1].x = width * 0.98 + offset
     self.DropDownTriangleTable[2].x = (width - TriangLength) * 0.98 + offset
     self.DropDownTriangleTable[3].x = (width + TriangLength) * 0.98 + offset
-    self.DropDownTriangleTable[1].y = (self.MinimizedSize + ExponentialOffset) * 0.5 + TriangHeight * 0.5 + offset
-    self.DropDownTriangleTable[2].y = (self.MinimizedSize + ExponentialOffset) * 0.5 - TriangHeight * 0.5 + offset
-    self.DropDownTriangleTable[3].y = (self.MinimizedSize + ExponentialOffset) * 0.5 - TriangHeight * 0.5 + offset
+    self.DropDownTriangleTable[1].y = self.MinimizedSize * 0.5 + TriangHeight * 0.5 + offset
+    self.DropDownTriangleTable[2].y = self.MinimizedSize * 0.5 - TriangHeight * 0.5 + offset
+    self.DropDownTriangleTable[3].y = self.MinimizedSize * 0.5 - TriangHeight * 0.5 + offset
 end
 
 function PANEL:GetExpandedSize()
@@ -115,10 +114,10 @@ end
 
 local ExpandDuration = 0.4
 local MinimizeDuration = 0.4
-
 local function EaseOutCubic(t)
     return 1 - (1 - t) ^ 3
 end
+
 local function AnimateValue(start, target, duration, startTime)
     local t = math.Clamp((CurTime() - startTime) / duration, 0, 1)
     return Lerp(EaseOutCubic(t), start, target), t >= 1
@@ -129,14 +128,14 @@ function PANEL:Think()
     if not self.FirstThink then -- doing this in PANEL:Init() messes up for some reason
         self.FirstThink = true
         PANEL.oldSetTall = vgui.GetControlTable("DPanel")["SetTall"]
-        self.MinimizedSize = self:GetTall() - ExponentialOffset
+        self.MinimizedSize = self:GetTall()
         self.Head:SetTall(self.MinimizedSize)
         --self:DockPadding(0, self.MinimizedSize, 0, 0)
-        self:SetExpandedSize(self.MinimizedSize + self:GetExpandedSize() - ExponentialOffset) -- this leaves some space on the bottom but for now we wont care
+        self:SetExpandedSize(self.MinimizedSize + self:GetExpandedSize()) -- this leaves some space on the bottom but for now we wont care
         function PANEL:SetTall(tallness, dynamiccall)
             self.oldSetTall(self, tallness)
             if not dynamiccall then -- only set minimizedsize for non dynamic settalls
-                self.MinimizedSize = tallness - ExponentialOffset
+                self.MinimizedSize = tallness
             end
         end
 

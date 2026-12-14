@@ -71,7 +71,10 @@ if SERVER then
         }
     }
 
-    MapVote.IsInProgress = false
+    if MapVote.IsInProgress then -- cancel early if possible to get rid of autorefresh issues
+        MapVote.FinishVote("")
+    end
+
     SetGlobal3("Float", "MapVote_VoteCancelRatio", MapVote.VoteCancelRatio)
     SetGlobal3("Float", "MapVote_UniversalRateLimit", MapVote.UniversalRateLimit)
 elseif CLIENT then
@@ -1409,15 +1412,27 @@ elseif CLIENT then
         hook.Run("MapVote_VotePanelOpened")
     end
 
+    CreateConVar("rv_mapvote_menu_keybind", "F3", FCVAR_ARCHIVE, "The keybind for opening the mapvote menu")
+    local MenuKeybind = GetConVar("rv_mapvote_menu_keybind"):GetString()
+    local MenuKeybindCode = input.GetKeyCode(MenuKeybind)
+    MenuKeybindCode = (MenuKeybindCode == BUTTON_CODE_INVALID and KEY_F3) or MenuKeybindCode
+    cvars.AddChangeCallback("rv_mapvote_menu_keybind", function(_, _, new)
+        MenuKeybind = new
+        MenuKeybindCode = input.GetKeyCode(MenuKeybind)
+        MenuKeybindCode = (MenuKeybindCode == BUTTON_CODE_INVALID and KEY_F3) or MenuKeybindCode
+        print("Menu bind keycode changed to " .. MenuKeybindCode)
+    end, "rv_mapvote_menu_keybind")
+
+    CreateConVar("rv_mapvote_openmenu_on_votestart", "1", FCVAR_ARCHIVE, "Whether or not to immediately open the menu when a map vote starts")
     hook.Add("HUDPaint", "MapVoteBindReminder", function()
         if MapVote.MenuOpened == true then return end
         if GetGlobal3("MapVote_VoteDate", 0) < CurTime() then return end
-        draw.SimpleText("Press " .. "%KEYBIND%" .. " to open the map vote menu", MapVote.iconFont(25), ScrW() * 0.5, ScrH() * 0.1, color_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+        draw.SimpleText("Press " .. language.GetPhrase(MenuKeybind) .. " to open the map vote menu", MapVote.iconFont(25), ScrW() * 0.5, ScrH() * 0.1, color_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
     end)
 
     hook.Add("PlayerButtonDown", "OpenMapVoteMenu", function(_, button)
         if GetGlobal3("MapVote_VoteDate", 0) < CurTime() then return end
-        if button ~= KEY_F3 then return end
+        if button ~= MenuKeybindCode then return end
         MapVote.OpenMenu(EndDate)
     end)
 end

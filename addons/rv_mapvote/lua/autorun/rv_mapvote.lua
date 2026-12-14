@@ -899,8 +899,20 @@ elseif CLIENT then
         return rowcount
     end
 
+    local function RemoveInvalidMaps(Maps)
+        local MapDict = MapVote.GetMapDict()
+        for j = #Maps, 1, -1 do
+            local map = Maps[j]
+            if not MapDict[map] then --
+                print(map .. " isn't valid, removing from table")
+                table.remove(Maps, j)
+            end
+        end
+        return Maps
+    end
+
     --[[---------------------------------------------------
-    Modifiers
+        Modifiers
     -----------------------------------------------------]]
     local function VoteForModifier(ModifierTitle, SubChoiceTitle)
         net.Start("MapVote_VoteForModifier")
@@ -1164,16 +1176,26 @@ elseif CLIENT then
             Dropdown:SetTall(SixtyFour * 0.5)
             Dropdown:SetCategoryTitle(CategoryTitle)
             Dropdown:SetBackgroundColor(color_cod_lighter_black)
+            Maps = RemoveInvalidMaps(Maps)
+            if CategoryTitle ~= "Uncategorized" then
+                for _, map in ipairs(Maps) do -- removing from uncategorizedmapsdict, which is how Uncategorized dropdown knows what to  put there
+                    UncategorizedMapsDict[map] = nil
+                end
+            else
+                local maptbl = {}
+                for map, _ in pairs(UncategorizedMapsDict) do
+                    maptbl[#maptbl + 1] = map
+                    Maps = maptbl
+                end
+            end
+
             Dropdown:SetMaps(Maps)
             Dropdown.CanExpand = #Maps > 0
-            Dropdown:SetMaps(Maps)
-            local RowCount = CalculateRowCount(IconSize + RowGap, Dropdown:GetWide(), #Maps)
-            local ExpandedSize = RowCount * IconSize + (RowCount - 1) * RowGap + RowGap
-            Dropdown:SetExpandedSize(ExpandedSize)
             function Dropdown:FullyExpandedHook()
                 if IsValid(self.Grid) then return end
                 local Grid = vgui.Create("SGrid", self.Drop)
                 Grid:SetOverallAlignment(SGRID_ALIGN_LEFT)
+                print(RowGap)
                 Grid:DockMargin(RowGap, RowGap, 0, RowGap)
                 Grid:SetWide(Dropdown:GetWide())
                 Grid:Dock(TOP)
@@ -1185,8 +1207,8 @@ elseif CLIENT then
                     end
                 end
 
-                if Title == "My Favorites" then -- allows favorites table specifically to be dynamic
-                    Maps = tbl["Maps"]
+                if CategoryTitle == "My Favorites" then -- allows favorites table specifically to be dynamic
+                    Maps = MapVote.Categories[1]["Maps"]
                 end
 
                 for mapindex, mapname in ipairs(Maps) do
@@ -1216,7 +1238,7 @@ elseif CLIENT then
                         if AlreadyFavorited == true then -- removing from favorites
                             MyFavoritesDict[mapname] = nil
                             UpdateFavorites()
-                            local CurrentlyInFavoritesCategory = Title == "My Favorites"
+                            local CurrentlyInFavoritesCategory = CategoryTitle == "My Favorites"
                             if CurrentlyInFavoritesCategory then --
                                 local PanelIndex = 2
                                 for j, itemtbl in ipairs(Grid.Items) do
@@ -1254,12 +1276,11 @@ elseif CLIENT then
                         if not IsValid(FavoritesDropDown) then return end
                         local FavoriteMaps = MapVote.Categories[1]["Maps"]
                         -- updating the favorites grid live is too annoying to handle
+                        FavoriteMaps = RemoveInvalidMaps(FavoriteMaps)
                         FavoritesDropDown:SetMaps(FavoriteMaps) -- the favorites table was updated
                         local NewRowCount = CalculateRowCount(IconSize + RowGap, FavoritesDropDown:GetWide(), #FavoriteMaps)
                         local NewExpandedSize = NewRowCount * IconSize + (NewRowCount - 1) * RowGap + RowGap
-                        FavoritesDropDown:SetExpandedSize(NewExpandedSize + FavoritesDropDown:GetMinimizedSize())
-                        PrintTable(FavoriteMaps)
-                        print("HEEEEEEEEEEEEEEEEEEEEEEEEE")
+                        FavoritesDropDown:SetExpandedSize(NewExpandedSize + FavoritesDropDown:GetMinimizedSize() + RowGap)
                         FavoritesDropDown.CanExpand = #FavoriteMaps > 0
                         if FavoritesDropDown.CanExpand == false then FavoritesDropDown:Minimize() end
                     end
@@ -1298,32 +1319,11 @@ elseif CLIENT then
                 local Title = tbl["Title"]
                 local Maps = tbl["Maps"]
                 -- Remove invalid maps (the categories are defined by the client technically, so there can be leftover invalid maps)
-                local MapDict = MapVote.GetMapDict()
-                for j = #Maps, 1, -1 do
-                    local map = Maps[j]
-                    if not MapDict[map] then --
-                        print(map .. " isn't valid, removing from " .. Title .. " category")
-                        table.remove(Maps, j)
-                    end
-                end
-
-                if CategoryTitle ~= "Uncategorized" then
-                    for _, map in ipairs(Maps) do -- removing from uncategorizedmapsdict, which is how Uncategorized dropdown knows what to  put there
-                        UncategorizedMapsDict[map] = nil
-                    end
-                else
-                    local maptbl = {}
-                    for map, _ in pairs(UncategorizedMapsDict) do
-                        maptbl[#maptbl + 1] = map
-                        Maps = maptbl
-                    end
-                end
-
                 local Dropdown = MakeDropdown(Title, Maps)
                 MapVote.DropDowns[Title] = Dropdown
                 local RowCount = CalculateRowCount(IconSize + RowGap, Dropdown:GetWide(), #Maps)
                 local ExpandedSize = RowCount * IconSize + (RowCount - 1) * RowGap + RowGap
-                Dropdown:SetExpandedSize(ExpandedSize)
+                Dropdown:SetExpandedSize(ExpandedSize + RowGap)
             end
         end
 
@@ -1412,7 +1412,6 @@ elseif CLIENT then
     end)
 end
 
-RunConsoleCommand("startmapvote", 5000)
 --[[---------------------------------------------------
     RTV system
 -----------------------------------------------------]]

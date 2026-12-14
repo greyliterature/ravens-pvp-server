@@ -13,7 +13,6 @@ if CLIENT and debugvgui == true then
 end
 
 local ERROR_DOWNLOADING_MAT = Material("maps/thumb/noicon.png")
-local MapVoteRateLimit = include("autorun/shared/vguilogic_smapvoteicon.lua")
 local MapsToPanel = {}
 local MapNameToWSID = {}
 local MapMaterials = {}
@@ -75,7 +74,6 @@ net.Receive("MapVote_request_map_wsid_response", function(_, _)
     local mapname = net.ReadString()
     local wsid = net.ReadString()
     MapNameToWSID[mapname] = wsid
-    print("HIIIiii", wsid)
     local MapPanels = MapToPanels[mapname] -- this should always be valid 
     if MapMaterials[mapname] or wsid == "" then
         --error("No WSID for " .. mapname)
@@ -214,6 +212,11 @@ function PANEL:Paint(w, h)
 end
 
 local PlayerVotes = {} -- ply = mapnaem
+hook.Add("MapVote_VoteStarted", "ClearVoteIconPlayerVotesTable", function()
+    PlayerVotes = {}
+    return
+end)
+
 -- forced arg is used by the net.receive callback to force past the localplayer return
 function PANEL:RemoveVoteForMap(ply, forced)
     if not self.Votes[ply] then return end
@@ -247,14 +250,13 @@ function PANEL:VoteForMap(ply, forced)
     end
 
     if ply == LocalPlayer() and not forced then
-        if LastVoteTime + MapVoteRateLimit > CurTime() then -- this is just for prediction, and is also done serverside 
+        if LastVoteTime + GetGlobal3("MapVote_UniversalRateLimit", 0.1) > CurTime() then -- this is just for prediction, and is also done serverside 
             return
         end
 
         LastVoteTime = CurTime()
         net.Start("rv_mapvote_vote_map")
         local RequestRemove = PlayerVotes[ply] == self:GetMapName()
-        print(RequestRemove, "hi")
         net.WriteBool(RequestRemove) -- bool of whether or not we're removing the vote
         net.WriteString(self:GetMapName())
         net.SendToServer()

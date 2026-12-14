@@ -380,6 +380,11 @@ if SERVER then
             return
         end
 
+        if not MapVote.GetMapDict()[MapName] then
+            error(self:Nick() .. " tried voting for " .. MapName .. " but it is not a valid map")
+            return
+        end
+
         hook.Run("MapVote_PlayerVotedForMap", self, MapName, RemoveVote)
         MapVote.PlayerVotes[self] = (RemoveVote == false and MapName) or nil
         print(self:Nick() .. ((RemoveVote == false and " voted for ") or " cleared vote of ") .. MapName)

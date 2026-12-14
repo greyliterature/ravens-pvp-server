@@ -582,7 +582,6 @@ elseif CLIENT then
         MapVote.UpdateCheckBoxes()
     end)
 
-    local KeyDictToArray = nil
     --local MapToPanels = {}
     hook.Add("MapVote_PlayerVotedForMap", "TrackVoterTable", function(ply, RemoveVote, MapName, panelobject)
         MapVote.TrackingTables.PlayerVotes[MapName] = MapVote.TrackingTables.PlayerVotes[MapVote] or {}
@@ -622,7 +621,7 @@ elseif CLIENT then
             tbl[ply] = nil
             local DropDown = MapVote.DropDowns[category]
             if not IsValid(DropDown) then continue end
-            DropDown:SetVoters(KeyDictToArray(tbl))
+            DropDown:SetVoters(table.GetKeys(tbl))
         end
 
         for _, Title in ipairs(Categories) do
@@ -631,7 +630,7 @@ elseif CLIENT then
             local DropDown = MapVote.DropDowns[Title]
             if not IsValid(DropDown) then continue end
             if DropDown == SearchResultsDropdown then continue end
-            DropDown:SetVoters(KeyDictToArray(MapVote.TrackingTables.CategoryVotes[Title]))
+            DropDown:SetVoters(table.GetKeys(MapVote.TrackingTables.CategoryVotes[Title]))
         end
     end)
 
@@ -855,16 +854,6 @@ elseif CLIENT then
         columncount = math.max(columncount, 1)
         local rowcount = math.ceil(numitems / columncount)
         return rowcount
-    end
-
-    -- returns array made from keys of dictionary
-    -- local tbl = { [ply1] = true, [ply2] = true } -> return array = {ply1, ply2} 
-    KeyDictToArray = function(dictionary)
-        local array = {}
-        for key, _ in pairs(dictionary) do
-            array[#array + 1] = key
-        end
-        return array
     end
 
     --[[---------------------------------------------------
@@ -1172,7 +1161,7 @@ elseif CLIENT then
                     VoteIcon:GetThumbnail()
                     VoteIcons[#VoteIcons + 1] = VoteIcon
                     if MapVote.TrackingTables.PlayerVotes[mapname] then --
-                        local votertbl = KeyDictToArray(MapVote.TrackingTables.PlayerVotes[mapname])
+                        local votertbl = table.GetKeys(MapVote.TrackingTables.PlayerVotes[mapname])
                         VoteIcon.QueuedVoters = votertbl
                     end
 
@@ -1207,7 +1196,7 @@ elseif CLIENT then
                         end
 
                         ----
-                        MapVote.Categories[1]["Maps"] = KeyDictToArray(MyFavoritesDict)
+                        MapVote.Categories[1]["Maps"] = table.GetKeys(MyFavoritesDict)
                         ----
                         NewHeartImage = (not AlreadyFavorited and "icon16/heart_delete.png") or "icon16/heart_add.png"
                         for _, icon in ipairs(VoteIcons) do

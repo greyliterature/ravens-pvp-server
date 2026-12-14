@@ -27,25 +27,19 @@ if CLIENT and debugvgui == true then
 end
 
 -- not much reason to put this in another file right now
-local Modifiers = {
-    [1] = {
-        ["Title"] = "Gamemode",
-        ["SubChoices"] = {
-            ["Clan arena"] = "CA",
-            ["Capture the flag"] = "CTF",
-            ["King of the Hill"] = "KOTH"
-        },
-        ["Voters"] = {},
-    },
-    [2] = {
-        ["Title"] = "Branch",
-        ["SubChoices"] = {
-            ["Test"] = "",
-        },
-        ["Voters"] = {}
-    }
-}
+if SERVER then
+    AddCSLuaFile("mapvote_includes/mapvote_modifiers.lua")
+    if file.IsDir("mapvote", "DATA") == false then -- 
+        file.CreateDir("ravens/mapvote")
+    end
 
+    file.Write("mapvote/modifiers.txt", "") -- empty file so initpostentity isnt run old modifiers 
+end
+
+local oldIncludingForReferencinge = _G["IncludingForReferencing"]
+_G["IncludingForReferencing"] = true
+local Modifiers = include("mapvote_includes/mapvote_modifiers.lua")
+_G["IncludingForReferencing"] = oldIncludingForReferencinge
 if SERVER then
     MapVote = {
         IsInProgress = false,
@@ -81,7 +75,6 @@ if SERVER then
     end
 
     function MapVote.StartVote(time)
-        MapVote.MakeModifierConvars()
         MapVote.ResetVotes()
         local TimeString = os.date("%H:%M:%S", os.time())
         print("MapVote: Starting at " .. CurTime() .. ", " .. TimeString)
@@ -151,17 +144,6 @@ if SERVER then
         for _, tbl in ipairs(Modifiers) do
             local Title = tbl["Title"]
             if tbl["SubChoices"][SubChoiceName] then return Title end
-        end
-    end
-
-    function MapVote.GetModifierPrefixed(modifiername)
-        return "mapvote_modifiers_" .. modifiername
-    end
-
-    function MapVote.MakeModifierConvars()
-        for _, tbl in ipairs(Modifiers) do
-            local title = tbl["Title"]
-            CreateConVar(MapVote.GetModifierPrefixed(title), "", FCVAR_ARCHIVE + FCVAR_REPLICATED, "Mapvote modifier convar")
         end
     end
 
@@ -270,14 +252,16 @@ if SERVER then
             return
         end
 
+        local ModifierTableForJSON = {}
         for _, tbl in ipairs(Modifiers) do
             local modifiername = tbl["Title"]
             local WinningSubChoice = MapVote.GetWinningSubChoice(modifiername) or ""
             local SubChoiceToInternalName = tbl["SubChoices"][WinningSubChoice]
             print("MapVote: Winning subchoice for modifier " .. modifiername .. ": " .. WinningSubChoice .. ", Internal name: " .. (SubChoiceToInternalName or ""))
-            local Prefixed = MapVote.GetModifierPrefixed(modifiername)
-            RunConsoleCommand(Prefixed, SubChoiceToInternalName)
+            ModifierTableForJSON[modifiername] = SubChoiceToInternalName
         end
+
+        file.Write("mapvote/modifiers.txt", util.TableToJSON(ModifierTableForJSON))
         --RunConsoleCommand("changelevel" .. RandomWinningMap)
     end
 

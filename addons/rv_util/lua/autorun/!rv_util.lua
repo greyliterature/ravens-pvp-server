@@ -52,6 +52,15 @@ if SERVER then
             net.Broadcast()
         end
     end
+elseif CLIENT then
+    net.Receive("ChatPrint", function()
+        --
+        local Text = net.ReadTable()
+        timer.Simple(0, function()
+            --
+            chat.AddText(unpack(Text))
+        end)
+    end)
 end
 
 --local color_white = Color(255,255,255)
@@ -97,17 +106,6 @@ function FindColorInText(text, ignorecolor)
         ColoredText[#ColoredText + 1] = Character
     end
     return (ColorFound == true and ColoredText) or nil
-end
-
-if CLIENT then
-    net.Receive("ChatPrint", function()
-        --
-        local Text = net.ReadTable()
-        timer.Simple(0, function()
-            --
-            chat.AddText(unpack(Text))
-        end)
-    end)
 end
 
 -- part of this function's code is possibly from https://github.com/Be1zebub, but I can't find out which part of it is borrowed, or from what repository. Probably from this repository: https://github.com/Be1zebub/Small-GLua-Things
@@ -533,15 +531,29 @@ end
 if SERVER then
     local PLAYERMETA = FindMetaTable("Player")
     util.AddNetworkString("ChatPrintColor")
-    function PLAYERMETA:ChatPrintColor(messagetbl, Forced)
-        net.Start("ChatPrintColor", true)
+    local function WriteColorTable(messagetbl)
         local NumKeys = #messagetbl
         net.WriteUInt(NumKeys, 7)
         for i = 1, NumKeys do
             net.WriteString(messagetbl[i])
         end
+    end
 
+    function PLAYERMETA:ChatPrintColor(messagetbl)
+        net.Start("ChatPrintColor", true)
+        WriteColorTable(messagetbl)
         net.Send(self)
+    end
+
+    function ChatPrintColor(messagetbl, ply)
+        if IsValid(ply) then
+            ply:ChatPrintColor(messagetbl)
+            return
+        end
+
+        net.Start("ChatPrintColor")
+        WriteColorTable(messagetbl)
+        net.Broadcast()
     end
 elseif CLIENT then
     net.Receive("ChatPrintColor", function(_, _)

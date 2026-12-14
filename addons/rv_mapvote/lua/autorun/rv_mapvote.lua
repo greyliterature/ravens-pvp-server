@@ -241,8 +241,8 @@ if SERVER then
     end
 
     function MapVote.ResetVotes()
-        for _, tbl in ipairs(MapVote.TrackingTables) do
-            tbl = {}
+        for k, _ in pairs(MapVote.TrackingTables) do
+            MapVote.TrackingTables[k] = {}
         end
 
         MapVote.ResetGlobal3Vars()
@@ -394,6 +394,7 @@ if SERVER then
             return
         end
 
+        ModifierVoteTimes[ply] = CurTime()
         MapVote.TrackingTables.ModifierVotes = MapVote.TrackingTables.ModifierVotes or {}
         MapVote.TrackingTables.ModifierVotes[ply] = MapVote.TrackingTables.ModifierVotes[ply] or {}
         --
@@ -402,8 +403,16 @@ if SERVER then
         local LastModifierTitleVote, _ = next(MapVote.TrackingTables.ModifierVotes[ply])
         local LastSubChoiceVote = MapVote.TrackingTables.ModifierVotes[ply][ModifierTitle]
         MapVote.TrackingTables.ModifierVotes[ply][ModifierTitle] = (LastSubChoiceVote ~= VotedForSubChoice and VotedForSubChoice) or nil
-        -- need to make an init for this later
-        if LastModifierTitleVote and LastSubChoiceVote and LastModifierTitleVote ~= ModifierTitle then -- the old vote was changed, so send an update annoucnement
+        local IsValidModifier = false
+        for _, tbl in ipairs(Modifiers) do
+            if tbl["Title"] == ModifierTitle and tbl["SubChoices"][VotedForSubChoice] then
+                IsValidModifier = true
+                break
+            end
+        end
+
+        if IsValidModifier == false then return end
+        if LastSubChoiceVote then -- the old vote was changed, so send an update annoucnement
             SetGlobal3("Int", "MapVote_Modifier_" .. ModifierTitle .. "_" .. LastSubChoiceVote, MapVote.GetSubChoiceVoteCount(LastModifierTitleVote, LastSubChoiceVote))
         end
 
@@ -811,6 +820,7 @@ elseif CLIENT then
     local color_cod_black = Color(0, 0, 0, 254)
     local color_cod_lighter_black = Color(0, 0, 0, 200)
     local color_transparentish_black = Color(0, 0, 0, 155)
+    local color_green = Color(0, 128, 0)
     --
     local SixtyFour = ScrH() * 0.059259999 -- basically 64
     local IconSize = ScrH() * 0.15
@@ -927,19 +937,30 @@ elseif CLIENT then
                 local SubChoiceRect = vgui.Create("DPanel", SubChoiceGrid)
                 local SpacerPanel = vgui.Create("DPanel", SubChoiceGrid)
                 surface.SetFont(MapVote.iconFont(ModifierFontSize))
-                local TextW, _ = surface.GetTextSize(SubChoiceTitle .. " - " .. "00")
-                SubChoiceRect:SetWide(TextW + SubChoiceTextMargin + VoterTextMargin)
+                local MainTextW, _ = surface.GetTextSize(SubChoiceTitle .. " - ")
+                local CountTextW, _ = surface.GetTextSize("00")
+                SubChoiceRect:SetWide(MainTextW + CountTextW + SubChoiceTextMargin + VoterTextMargin)
                 SpacerPanel:SetWide(SubChoiceSpacerPanelSize)
                 function SpacerPanel.Paint()
                 end
 
                 SubChoiceRect.SubChoiceTitle = SubChoiceTitle
                 function SubChoiceRect.Paint(self, w, h)
+                    local HighestSubChoice, HighestSubChoiceVoteCount = nil, -1
+                    for SubChoiceName, _ in pairs(SubChoices) do
+                        local VoteCount = GetGlobal3("MapVote_Modifier_" .. ModifierTitle .. "_" .. SubChoiceName, 0)
+                        if VoteCount == 0 then continue end
+                        if VoteCount > HighestSubChoiceVoteCount then --
+                            HighestSubChoice, HighestSubChoiceVoteCount = SubChoiceName, VoteCount
+                        end
+                    end
+
                     surface.SetDrawColor(color_cod_black)
                     surface.DrawRect(0, 0, w, h)
                     local title = self.SubChoiceTitle
                     local VoteCount = GetGlobal3("MapVote_Modifier_" .. ModifierTitle .. "_" .. SubChoiceTitle, 0)
-                    draw.SimpleText(title .. " - " .. VoteCount, MapVote.iconFont(ModifierFontSize), SubChoiceTextMargin, h * 0.5, color_white, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+                    draw.SimpleText(title .. " - ", MapVote.iconFont(ModifierFontSize), SubChoiceTextMargin, h * 0.5, color_white, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+                    draw.SimpleText(VoteCount, MapVote.iconFont(ModifierFontSize), SubChoiceTextMargin + MainTextW, h * 0.5, (SubChoiceTitle == HighestSubChoice and color_green) or color_white, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
                 end
 
                 function SubChoiceRect.OnMousePressed(self, keyCode)

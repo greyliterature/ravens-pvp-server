@@ -64,6 +64,7 @@ if SERVER then
         TrackingTables = {
             PlayerVotes = {},
             PlayerSkipVotes = {},
+            MapDict = {},
         }
     }
 
@@ -282,10 +283,12 @@ if SERVER then
 
     MapVote._maps = nil
     function MapVote.GetMapList() -- from cfc version
-        if MapVote._maps then -- this return might be a bad idea if there are hotloaded maps, we will hve to see
-            return MapVote._maps
+        --[[
+        -- edit 2: there is not much reason to do this, let the server lag a little
+        if MapVote._maps then -- edit 1: this return might be a bad idea if there are hotloaded maps, we will hve to see
+            --return MapVote._maps
         end
-
+        --]]
         local maps = file.Find("maps/*.bsp", "GAME") -- make this include hotloaded too, and make that its own category
         for i, map in ipairs(maps) do
             local Subbed = map:sub(1, -5) -- strip .bsp
@@ -301,14 +304,13 @@ if SERVER then
         return maps
     end
 
-    MapVote.MapDict = {}
     function MapVote.GetMapDict()
-        if #MapVote.MapDict == 0 then
+        if #MapVote.TrackingTables.MapDict == 0 then
             for _, map in ipairs(MapVote.GetMapList()) do
-                MapVote.MapDict[map] = true
+                MapVote.TrackingTables.MapDict[map] = true
             end
         end
-        return MapVote.MapDict
+        return MapVote.TrackingTables.MapDict
     end
 
     util.AddNetworkString("MapVote_SendMapList")
@@ -354,7 +356,6 @@ if SERVER then
         if MapVote.IsInProgress == true then
             MapVote.SendMapList(ply)
             MapVote.SendVoteStatus(ply)
-            MapVote.SendCancellers(ply)
             MapVote.SendModifierVotes(ply)
         end
     end)
@@ -409,7 +410,6 @@ if SERVER then
     end)
 
     function MapVote.GetSubChoiceVoteCount(ModifierTitle, SubChoice)
-        PrintTable(MapVote.TrackingTables.ModifierVotes)
         local count = 0
         for _, tbl in pairs(MapVote.TrackingTables.ModifierVotes) do
             if tbl[ModifierTitle] == SubChoice then count = count + 1 end
@@ -479,7 +479,13 @@ elseif CLIENT then
     end
 
     MapVote = {
-        NumberOfCancellers = 0,
+        TrackingTables = {
+            PlayerVotes = {},
+            CategoryVotes = {},
+            MapDict = {},
+            MapVoteWinnersTable = {},
+            MapVoteModifiersTable = {},
+        }
     }
 
     --[[-------------------------------------------------------
@@ -489,24 +495,22 @@ elseif CLIENT then
         return MapVote.maps
     end
 
-    MapVote.MapDict = {}
     function MapVote.GetMapDict()
-        if #MapVote.MapDict == 0 then
+        if #MapVote.TrackingTables.MapDict == 0 then
             for _, map in ipairs(MapVote.GetMapList()) do
-                MapVote.MapDict[map] = true
+                MapVote.TrackingTables.MapDict[map] = true
             end
         end
-        return MapVote.MapDict
+        return MapVote.TrackingTables.MapDict
     end
 
     --[[-------------------------------------------------------
         CL NET STUFF
     ---------------------------------------------------------]]
     local PREFIX_NUM_CHARS = string.len("MapVote_")
-    hook.Add("Global3VarChanged", "ConfigNetworking", function(VarType, VarIndex, VarNewValue)
+    hook.Add("Global3VarChanged", "DynamicConfigNetworking", function(VarType, VarIndex, VarNewValue)
         if string.sub(VarIndex, 1, PREFIX_NUM_CHARS) ~= "MapVote_" then return end
         local subbed = string.sub(VarIndex, PREFIX_NUM_CHARS + 1)
-        print("yepp", subbed, "HI")
         MapVote[subbed] = tonumber(VarNewValue) -- should tonumber this with an if statement probably
     end)
 
@@ -514,11 +518,6 @@ elseif CLIENT then
     local EndDate = 0
     net.Receive("MapVote_VoteStarted", function(_, _)
         EndDate = net.ReadFloat()
-        MapVote.PlayerVotes = {}
-        MapVote.CategoryVotes = {}
-        MapVote.MapDict = {}
-        MapVoteWinnersTable = {}
-        MapVoteModifiersTable = {}
         print("HI!!!")
         MapVote.OpenMenu(EndDate)
         hook.Run("MapVote_VoteStarted")
@@ -581,7 +580,6 @@ elseif CLIENT then
         end)
     end)
 
-    MapVote.CategoryVotes = {}
     local SearchResultsDropdown = nil
     hook.Add("MapVote_PlayerVotedForMap", "SetVotersForDropdown", function(ply, RemoveVote, MapName, MapPanel)
         local Categories = {}
@@ -593,7 +591,7 @@ elseif CLIENT then
         end
 
         if #Categories == 0 then Categories[1] = "Uncategorized" end
-        for category, tbl in pairs(MapVote.CategoryVotes) do -- clear the player's other votes, inefficient maybe, but works
+        for category, tbl in pairs(MapVote.TrackingTables.CategoryVotes) do -- clear the player's other votes, inefficient maybe, but works
             tbl[ply] = nil
             local DropDown = MapVote.DropDowns[category]
             if not IsValid(DropDown) then continue end
@@ -601,12 +599,12 @@ elseif CLIENT then
         end
 
         for _, Title in ipairs(Categories) do
-            MapVote.CategoryVotes[Title] = MapVote.CategoryVotes[Title] or {}
-            MapVote.CategoryVotes[Title][ply] = (RemoveVote == false and true) or nil
+            MapVote.TrackingTables.CategoryVotes[Title] = MapVote.TrackingTables.CategoryVotes[Title] or {}
+            MapVote.TrackingTables.CategoryVotes[Title][ply] = (RemoveVote == false and true) or nil
             local DropDown = MapVote.DropDowns[Title]
             if not IsValid(DropDown) then continue end
             if DropDown == SearchResultsDropdown then continue end
-            DropDown:SetVoters(KeyDictToArray(MapVote.CategoryVotes[Title]))
+            DropDown:SetVoters(KeyDictToArray(MapVote.TrackingTables.CategoryVotes[Title]))
         end
     end)
 
@@ -1146,8 +1144,8 @@ elseif CLIENT then
                         VoteIcon:SetMap(mapname)
                         VoteIcon:GetThumbnail()
                         VoteIcons[#VoteIcons + 1] = VoteIcon
-                        if MapVote.PlayerVotes[mapname] then --
-                            local votertbl = KeyDictToArray(MapVote.PlayerVotes[mapname])
+                        if MapVote.TrackingTables.PlayerVotes[mapname] then --
+                            local votertbl = KeyDictToArray(MapVote.TrackingTables.PlayerVotes[mapname])
                             timer.Simple(0, function()
                                 -- why a 0 timer?
                                 VoteIcon:SetVoters(votertbl)
@@ -1347,8 +1345,8 @@ elseif CLIENT then
                     local VoteIcon = vgui.Create("SVoteIcon", Grid) -- requires parent only because of autorefresh being annoying
                     VoteIcon:SetMap(mapname)
                     VoteIcon:GetThumbnail()
-                    if MapVote.PlayerVotes[mapname] then --
-                        local votertbl = KeyDictToArray(MapVote.PlayerVotes[mapname])
+                    if MapVote.TrackingTables.PlayerVotes[mapname] then --
+                        local votertbl = KeyDictToArray(MapVote.TrackingTables.PlayerVotes[mapname])
                         timer.Simple(0, function()
                             -- why a 0 timer?
                             VoteIcon:SetVoters(votertbl)

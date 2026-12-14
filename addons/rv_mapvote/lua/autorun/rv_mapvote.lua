@@ -944,7 +944,7 @@ elseif CLIENT then
     local RowGap = ScrH() * 0.005
     local HeaderSize = ScrH() * 0.05
     function MapVote.OpenMenu(EndTime)
-        print("OPEN")
+        MapVote.MenuOpened = true
         ReadFavorites()
         MapVote.EndTime = EndTime -- is this necessary?
         if IsValid(MapVote.Panel) then MapVote.Panel:Remove() end
@@ -961,6 +961,10 @@ elseif CLIENT then
         end
 
         ScreenPanel:MakePopup()
+        function ScreenPanel.OnRemove(_)
+            MapVote.MenuOpened = nil
+        end
+
         function ScreenPanel.OnMousePressed(self, _)
             self:Remove()
         end
@@ -1023,7 +1027,6 @@ elseif CLIENT then
             surface.SetFont(MapVote.iconFont(ModifierFontSize))
             for SubChoice, _ in ipairs(SubChoices) do
                 local TextW, _ = surface.GetTextSize(SubChoice)
-                print(SubChoice, "WAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAa...")
                 TotalSubChoiceTextSize = TotalSubChoiceTextSize + TextW
             end
 
@@ -1406,7 +1409,14 @@ elseif CLIENT then
         hook.Run("MapVote_VotePanelOpened")
     end
 
+    hook.Add("HUDPaint", "MapVoteBindReminder", function()
+        if MapVote.MenuOpened == true then return end
+        if GetGlobal3("MapVote_VoteDate", 0) < CurTime() then return end
+        draw.SimpleText("Press " .. "%KEYBIND%" .. " to open the map vote menu", MapVote.iconFont(25), ScrW() * 0.5, ScrH() * 0.1, color_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+    end)
+
     hook.Add("PlayerButtonDown", "OpenMapVoteMenu", function(_, button)
+        if GetGlobal3("MapVote_VoteDate", 0) < CurTime() then return end
         if button ~= KEY_F3 then return end
         MapVote.OpenMenu(EndDate)
     end)

@@ -96,7 +96,7 @@ if SERVER then
         MapVote.CurrentEndDate = EndDate
         MapVote.IsInProgress = true
         MapVote.SendMapList()
-        MapVote.SendVoteStatus()
+        SetGlobal3("Float", "MapVote_VoteDate", EndDate)
     end
 
     function MapVote.CancelVote() -- alias for stopmapvote ulx command
@@ -489,13 +489,29 @@ elseif CLIENT then
     end)
 
     local EndDate = 0
-    net.Receive("MapVote_VoteStarted", function(_, _)
-        EndDate = net.ReadFloat()
-        print("HI!!!")
+    hook.Add("InitGlobal3Vars", "InitVoteStatus", function(VarType, VarIndex, VarNewValue)
+        if VarIndex ~= "MapVote_VoteDate" then return end
+        EndDate = VarNewValue
+        if EndDate < CurTime() then -- could be a stale global3 var
+            return
+        end
+
         MapVote.OpenMenu(EndDate)
         hook.Run("MapVote_VoteStarted")
     end)
 
+    hook.Add("Global3VarChanged", "UpdateVoteStatus", function(VarType, VarIndex, VarNewValue)
+        if VarIndex ~= "MapVote_VoteDate" then return end
+        EndDate = VarNewValue
+        if EndDate < CurTime() then -- could be a stale global3 var
+            return
+        end
+
+        MapVote.OpenMenu(EndDate)
+        hook.Run("MapVote_VoteStarted")
+    end)
+
+    net.Receive("MapVote_VoteStarted", function(_, _) print("HI!!!") end)
     net.Receive("MapVote_SendMapList", function(_, _)
         local maps = net.ReadTable() -- make this not bad later
         print("MapVote: got maps")

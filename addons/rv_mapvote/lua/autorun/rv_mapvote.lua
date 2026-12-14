@@ -316,7 +316,7 @@ if SERVER then
     ---------------------------------------------------------]]
     local PLAYERMETA = FindMetaTable("Player")
     function MapVote.GetVoterList()
-        return MapVote.PlayerVotes
+        return MapVote.TrackingTables.PlayerVotes
     end
 
     util.AddNetworkString("MapVote_votemap_announcement")
@@ -356,7 +356,7 @@ if SERVER then
     end
 
     hook.Add("PlayerDisconnected", "RemoveVoteOnDisconnect", function(ply)
-        ply:VoteForMap(MapVote.PlayerVotes[ply], true)
+        ply:VoteForMap(MapVote.TrackingTables.PlayerVotes[ply], true)
         return
     end)
 

@@ -165,6 +165,10 @@ if SERVER then
         end)
     end
 
+    function MapVote.Start()
+        MapVote.StartVote()
+    end
+
     function MapVote.CancelVote() -- alias for stopmapvote ulx command
         --local CancelledEarly = "" -- PrintMessage doesn't do anything with empty strings, so this is safe
         --MapVote.FinishVote(CancelledEarly)

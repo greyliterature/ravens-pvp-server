@@ -4,17 +4,11 @@ local Modifiers = {
         ["SubChoices"] = {
             ["Clan arena"] = "CA",
             ["Capture the flag"] = "CTF",
-            ["King of the Hill"] = "KOTH"
+            ["King of the Hill"] = "KOTH",
+            ["HardPoint"] = "HardPoint"
         },
         ["Voters"] = {},
     },
-    [2] = {
-        ["Title"] = "Branch",
-        ["SubChoices"] = {
-            ["Test"] = "",
-        },
-        ["Voters"] = {}
-    }
 }
 
 if _G["IncludingForReferencing"] == true then --
@@ -30,7 +24,22 @@ local ModifierCases = {
         if CLIENT then return end
         SetGamemode("KOTH")
         return
-    end
+    end,
+    ["CA"] = function()
+        if CLIENT then return end
+        SetGamemode("KOTH")
+        return
+    end,
+    ["CTF"] = function()
+        if CLIENT then return end
+        SetGamemode("KOTH")
+        return
+    end,
+    ["HardPoint"] = function()
+        if CLIENT then return end
+        SetGamemode("HardPoint")
+        return
+    end,
 }
 
 hook.Add("InitPostEntity", "ModifierSystem", function()

@@ -775,18 +775,6 @@ elseif CLIENT then
             ["Maps"] = {},
         },
         [2] = {
-            ["Title"] = "crossfire_hl1",
-            ["Maps"] = {"crossfire_hl1",}
-        },
-        [3] = {
-            ["Title"] = "MyCoolCategory2",
-            ["Maps"] = {"gm_bigcity_improved_lite",}
-        },
-        [4] = {
-            ["Title"] = "MyCoolCategory3",
-            ["Maps"] = {"fof_city17",}
-        },
-        [5] = {
             ["Title"] = "Uncategorized",
             ["Maps"] = {}
         }

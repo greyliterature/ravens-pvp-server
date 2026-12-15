@@ -66,6 +66,7 @@ if SERVER then
                 ["test_hardware"] = true,
                 ["gm_construct"] = true,
                 ["gm_flatgrass"] = true,
+                ["dm_overwatch"] = true,
             }
         },
         AutoRTVTime = 7620,

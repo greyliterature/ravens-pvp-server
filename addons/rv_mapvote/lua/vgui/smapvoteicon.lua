@@ -191,7 +191,7 @@ function PANEL:Think()
     self.BeforeFirstThink = nil
     local QueuedVoters = MapVote.TrackingTables.PlayerVotes[self:GetMapName()]
     if not QueuedVoters then return end
-    self:SetVoters(QueuedVoters)
+    self:SetVoters(table.GetKeys(QueuedVoters))
 end
 
 function PANEL:OnHeartPress()

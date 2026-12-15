@@ -349,7 +349,7 @@ if SERVER then
         local ModifierTableForJSON = {}
         for _, tbl in ipairs(Modifiers) do
             local modifiername = tbl["Title"]
-            local WinningSubChoices = MapVote.GetWinningSubChoice(modifiername) 
+            local WinningSubChoices = MapVote.GetWinningSubChoice(modifiername)
             local RandomWinningSubChoice = (WinningSubChoices and WinningSubChoices[math.random(1, #WinningSubChoices)]) or ""
             local SubChoiceToInternalName = tbl["SubChoices"][RandomWinningSubChoice]
             print("MapVote: Winning subchoice for modifier " .. modifiername .. ": " .. RandomWinningSubChoice .. ", Internal name: " .. (SubChoiceToInternalName or ""))
@@ -1127,7 +1127,7 @@ elseif CLIENT then
                     local title = self.SubChoiceTitle
                     local VoteCount = GetGlobal3("MapVote_Modifier_" .. ModifierTitle .. "_" .. SubChoiceTitle, 0)
                     draw.SimpleText(title .. " - ", MapVote.iconFont(ModifierFontSize), SubChoiceTextMargin, h * 0.5, color_white, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
-                    local col = ((MapVote.TrackingTables.MyModifierVotes[ModifierTitle] and MapVote.TrackingTables.MyModifierVotes[ModifierTitle] == SubChoiceTitle and color_yellow) or (SubChoiceTitle == HighestSubChoice and color_green)) or color_white
+                    local col = ((MapVote.TrackingTables.MyModifierVotes[ModifierTitle] and MapVote.TrackingTables.MyModifierVotes[ModifierTitle] == SubChoiceTitle and color_yellow) or (VoteCount == HighestSubChoiceVoteCount and color_green)) or color_white
                     draw.SimpleText(VoteCount, MapVote.iconFont(ModifierFontSize), SubChoiceTextMargin + MainTextW, h * 0.5, col, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
                 end
 

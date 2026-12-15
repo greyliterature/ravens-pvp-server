@@ -327,6 +327,8 @@ if SERVER then
         end
 
         timer.Remove("MapVote_VoteChanging_GracePeriod")
+        timer.Remove("MapVote_VoteFinishTimer")
+        SetGlobal3("Float", "MapVote_VoteDate", 0) -- 0 inferred by client as basically not in progress
         --
         net.Start("MapVote_VoteEnded")
         net.WriteBool(CanceledMessage ~= nil)
@@ -347,7 +349,6 @@ if SERVER then
         print(MapChangeText)
         PrintMessage(HUD_PRINTTALK, MapChangeText)
         --net.WriteString(RandomWinningMap or FallbackMap or "") -- this isnt necessary
-        timer.Remove("MapVote_VoteFinishTimer")
         local ModifierTableForJSON = {}
         for _, tbl in ipairs(Modifiers) do
             local modifiername = tbl["Title"]
@@ -364,7 +365,6 @@ if SERVER then
             local TrulyFinishedText = "Changing map, " .. DecidedMap
             PrintMessage(HUD_PRINTTALK, TrulyFinishedText)
             MapVote.IsInProgress = false
-            SetGlobal3("Float", "MapVote_VoteDate", 0) -- 0 inferred by client as basically not in progress
             file.Write("mapvote/modifiers.txt", util.TableToJSON(ModifierTableForJSON))
             RunConsoleCommand("changelevel", DecidedMap)
         end)

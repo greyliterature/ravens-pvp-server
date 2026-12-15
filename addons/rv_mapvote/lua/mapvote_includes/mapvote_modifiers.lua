@@ -43,12 +43,13 @@ local ModifierCases = {
 }
 
 hook.Add("InitPostEntity", "ModifierSystem", function()
-    for i = 1, #Modifiers do
+    for _, tbl in ipairs(Modifiers) do
         local ModifierTitle = tbl["Title"]
         local VotedForModifier = ModifiersTable[ModifierTitle]
         if VotedForModifier and VotedForModifier ~= "" then -- the modifier was voted for in the txt file 
             local Switch = ModifierCases[VotedForModifier]
             if Switch then --
+                print("HIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIiiaaaaaaaaaaaaa")
                 Switch()
             end
         end

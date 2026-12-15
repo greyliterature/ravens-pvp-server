@@ -15,7 +15,9 @@ hook.Add("InitPostEntity", "RemoveULXVotemap", function()
     include("mapvote_includes/ulx_mapvote.lua")
 end)
 
-----
+--[[---------------------------------------------------
+    Debug vgui
+-----------------------------------------------------]]
 local debugvgui = false
 local mapvote_colortable = nil
 if CLIENT and debugvgui == true then
@@ -26,6 +28,10 @@ if CLIENT and debugvgui == true then
     mapvote_colortable.color_transparentishpurple = Color(255, 0, 255, 0)
 end
 
+--[[---------------------------------------------------
+    mapvote_categories
+-----------------------------------------------------]]
+if SERVER then AddCSLuaFile("mapvote_includes/mapvote_categories.lua") end
 --[[---------------------------------------------------
     Shared Modifiers
 -----------------------------------------------------]]
@@ -769,19 +775,7 @@ elseif CLIENT then
         hook.Run("MapVote_VoteFinished", CancelledEarly)
     end
 
-    MapVote.Categories = {
-        [1] = {
-            ["Title"] = "My Favorites",
-            ["Maps"] = {},
-        },
-    }
-
-    local UncategorizedCategory = {
-        ["Title"] = "Uncategorized",
-        ["Maps"] = {}
-    }
-
-    table.insert(MapVote.Categories, UncategorizedCategory)
+    MapVote.Categories = include("mapvote_includes/mapvote_categories.lua")
     local MyFavoritesDict = {}
     local function ReadFavorites()
         --[[

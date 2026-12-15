@@ -215,9 +215,11 @@ CreateHardPoint = function(pos)
             end
 
             local PlayersOnHill = HardPoint.Players
-            for ply, _ in pairs(PlayersOnHill) do
-                local PlayerTeam = ply:Team()
-                rv_gm.AddTeamScore(PlayerTeam, HardPointScoreReward)
+            if HardPoint.Players then
+                for ply, _ in pairs(PlayersOnHill) do
+                    local PlayerTeam = ply:Team()
+                    rv_gm.AddTeamScore(PlayerTeam, HardPointScoreReward)
+                end
             end
         end)
     end)

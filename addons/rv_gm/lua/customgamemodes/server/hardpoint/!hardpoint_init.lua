@@ -171,7 +171,10 @@ CreateHardPoint = function(pos)
     LastHardPointPos = nil
     if IsValid(LastHardpoint) then
         LastHardPointPos = LastHardpoint:GetPos()
-        LastHardpoint.InfoParent:Remove()
+        if IsValid(LastHardpoint.InfoParent) then --
+            LastHardpoint.InfoParent:Remove()
+        end
+
         LastHardpoint:Remove()
     end
 

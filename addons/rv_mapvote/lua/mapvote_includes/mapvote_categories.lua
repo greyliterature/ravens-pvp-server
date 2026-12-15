@@ -12,4 +12,4 @@ local UncategorizedCategory = {
 }
 
 table.insert(MapVote.Categories, UncategorizedCategory)
-return Categories
+return MapVote.Categories

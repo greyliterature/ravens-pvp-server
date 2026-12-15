@@ -1446,6 +1446,9 @@ elseif CLIENT then
             end
 
             SearchResultsDropdown = MakeDropdown("Search results", SearchResultMaps)
+            local RowCount = CalculateRowCount(IconSize + RowGap, SearchResultsDropdown:GetWide(), #SearchResultMaps)
+            local ExpandedSize = RowCount * IconSize + (RowCount - 1) * RowGap + RowGap
+            SearchResultsDropdown:SetExpandedSize(ExpandedSize + RowGap)
         end
 
         local oldPaint = SearchBar.Paint

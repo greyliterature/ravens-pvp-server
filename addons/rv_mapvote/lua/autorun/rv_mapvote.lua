@@ -34,8 +34,6 @@ if SERVER then
     if file.IsDir("mapvote", "DATA") == false then -- 
         file.CreateDir("ravens/mapvote")
     end
-
-    file.Write("mapvote/modifiers.txt", "") -- empty file so initpostentity isnt run old modifiers 
 end
 
 local oldIncludingForReferencing = _G["IncludingForReferencing"]
@@ -139,6 +137,7 @@ if SERVER then
 
         --
         MapVote.IsVoteDeferred = nil
+        file.Write("mapvote/modifiers.txt", "") -- empty file so initpostentity isnt run old modifiers 
         MapVote.ResetVotes()
         for _, ply in player.Iterator() do
             AutoVoteNone(ply)
@@ -1482,7 +1481,7 @@ elseif CLIENT then
     local OBVIOUSLY_A_FALLBACK_VALUE = -9999
     hook.Add("HUDPaint", "MapVoteBindReminder", function()
         if MapVote.MenuOpened == true then return end
-        local VoteDate = GetGlobal3("MapVote_VoteDate", 0)
+        local VoteDate = GetGlobal3("MapVote_VoteDate", OBVIOUSLY_A_FALLBACK_VALUE)
         local GracePeriodTime = GetGlobal3("MapVote_Config_GracePeriod", OBVIOUSLY_A_FALLBACK_VALUE)
         if VoteDate + GracePeriodTime < CurTime() then return end
         local PastVoteDate = VoteDate < CurTime()

@@ -231,13 +231,34 @@ if SERVER then
             if VotedForSubChoice then counts[VotedForSubChoice] = (counts[VotedForSubChoice] or 0) + 1 end
         end
 
-        local HighestSubChoice, HighestSubChoiceCount = nil, -1
-        for subchoicename, count in pairs(counts) do
-            if count > HighestSubChoiceCount then --
-                HighestSubChoice, HighestSubChoiceCount = subchoicename, count
-            end
+        local Scores = {}
+        for _, tbl in pairs(MapVote.TrackingTables.ModifierVotes) do
+            local VotedForSubChoice = tbl[modifiername]
+            if VotedForSubChoice then Scores[VotedForSubChoice] = (Scores[VotedForSubChoice] or 0) + 1 end
         end
-        return HighestSubChoice
+
+        local RankedScores = {}
+        for subchoice, score in pairs(Scores) do
+            RankedScores[#RankedScores + 1] = {
+                subchoice = subchoice,
+                score = score
+            }
+        end
+
+        table.sort(RankedScores, function(a, b)
+            --
+            return a.score > b.score
+        end)
+
+        local WinningSubChoices = {}
+        local HighestScore = RankedScores[1].score
+        for i = 1, #RankedScores do -- allow ties
+            local subchoice = RankedScores[i].subchoice
+            local score = RankedScores[i].score
+            if score < HighestScore then break end
+            WinningSubChoices[#WinningSubChoices + 1] = subchoice
+        end
+        return WinningSubChoices
     end
 
     function MapVote.GetWinningMap() -- this is inefficient (but it doesn't really matter)
@@ -328,9 +349,10 @@ if SERVER then
         local ModifierTableForJSON = {}
         for _, tbl in ipairs(Modifiers) do
             local modifiername = tbl["Title"]
-            local WinningSubChoice = MapVote.GetWinningSubChoice(modifiername) or ""
-            local SubChoiceToInternalName = tbl["SubChoices"][WinningSubChoice]
-            print("MapVote: Winning subchoice for modifier " .. modifiername .. ": " .. WinningSubChoice .. ", Internal name: " .. (SubChoiceToInternalName or ""))
+            local WinningSubChoices = MapVote.GetWinningSubChoice(modifiername) 
+            local RandomWinningSubChoice = (WinningSubChoices and WinningSubChoices[math.random(1, #WinningSubChoices)]) or ""
+            local SubChoiceToInternalName = tbl["SubChoices"][RandomWinningSubChoice]
+            print("MapVote: Winning subchoice for modifier " .. modifiername .. ": " .. RandomWinningSubChoice .. ", Internal name: " .. (SubChoiceToInternalName or ""))
             ModifierTableForJSON[modifiername] = SubChoiceToInternalName
         end
 

@@ -165,8 +165,8 @@ if SERVER then
         end)
     end
 
-    function MapVote.Start()
-        MapVote.StartVote()
+    function MapVote.Start(time)
+        MapVote.StartVote(time)
     end
 
     function MapVote.CancelVote() -- alias for stopmapvote ulx command

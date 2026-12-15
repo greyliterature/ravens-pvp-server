@@ -59,14 +59,16 @@ if SERVER then
         IsInProgress = false,
         IsVoteDeferred = false,
         QueuedVoteTime = 1,
-        DefaultDuration = 7620,
+        DefaultDuration = 30,
         CurrentEndDate = 0,
         Config = {
             BlacklistedMaps = {
                 ["test_hardware"] = true,
+                ["gm_construct"] = true,
+                ["gm_flatgrass"] = true,
             }
         },
-        AutoRTVTime = 3630,
+        AutoRTVTime = 7620,
         UniversalRateLimit = 0.1,
         VoteCancelRatio = 0.75,
         TrackingTables = {

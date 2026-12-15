@@ -208,7 +208,7 @@ function PANEL:SetVoters(votertbl)
 
     self.VoterAvatars = {}
     for _, ply in ipairs(votertbl) do
-        if not IsValid(ply) or self.VoterAvatars[ply] then continue end
+        if self.VoterAvatars[ply] then continue end
         local Avatar = vgui.Create("AvatarImage", self)
         Avatar:SetPlayer(ply, 184)
         Avatar:SetWide(self.VoterGrid:GetRowHeight())

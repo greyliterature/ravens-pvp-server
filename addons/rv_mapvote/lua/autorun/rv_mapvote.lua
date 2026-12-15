@@ -44,10 +44,7 @@ for _, tbl in ipairs(Modifiers) do
     if not tbl["SubChoices"]["None"] then tbl["SubChoices"]["None"] = "" end
 end
 
-if SERVER then -- actually run it this time
-    include("mapvote_includes/mapvote_modifiers.lua")
-end
-
+include("mapvote_includes/mapvote_modifiers.lua")
 --[[---------------------------------------------------
     Inits
 -----------------------------------------------------]]

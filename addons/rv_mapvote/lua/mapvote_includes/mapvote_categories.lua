@@ -1,3 +1,4 @@
+MapVote = MapVote or {}
 local Categories = {
     [1] = {
         ["Title"] = "My Favorites",

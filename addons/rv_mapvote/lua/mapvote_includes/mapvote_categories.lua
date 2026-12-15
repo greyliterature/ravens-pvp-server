@@ -1,5 +1,5 @@
 MapVote = MapVote or {}
-local Categories = {
+MapVote.Categories = {
     [1] = {
         ["Title"] = "My Favorites",
         ["Maps"] = {},

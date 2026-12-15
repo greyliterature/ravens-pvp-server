@@ -326,9 +326,6 @@ if SERVER then
             return
         end
 
-        timer.Remove("MapVote_VoteChanging_GracePeriod")
-        timer.Remove("MapVote_VoteFinishTimer")
-        SetGlobal3("Float", "MapVote_VoteDate", 0) -- 0 inferred by client as basically not in progress
         --
         net.Start("MapVote_VoteEnded")
         net.WriteBool(CanceledMessage ~= nil)
@@ -336,6 +333,9 @@ if SERVER then
         --
         if CanceledMessage then --
             PrintMessage(HUD_PRINTTALK, CanceledMessage)
+            timer.Remove("MapVote_VoteChanging_GracePeriod")
+            timer.Remove("MapVote_VoteFinishTimer")
+            SetGlobal3("Float", "MapVote_VoteDate", 0) -- 0 inferred by client as basically not in progress
             return
         end
 
@@ -365,6 +365,7 @@ if SERVER then
             local TrulyFinishedText = "Changing map, " .. DecidedMap
             PrintMessage(HUD_PRINTTALK, TrulyFinishedText)
             MapVote.IsInProgress = false
+            SetGlobal3("Float", "MapVote_VoteDate", 0) -- 0 inferred by client as basically not in progress
             file.Write("mapvote/modifiers.txt", util.TableToJSON(ModifierTableForJSON))
             RunConsoleCommand("changelevel", DecidedMap)
         end)
@@ -580,7 +581,7 @@ elseif CLIENT then
     end
 
     function MapVote.GetMapDict()
-        if #MapVote.TrackingTables.MapDict == 0 then
+        if not MapVote.TrackingTables.MapDict or #MapVote.TrackingTables.MapDict == 0 then
             for _, map in ipairs(MapVote.GetMapList()) do
                 MapVote.TrackingTables.MapDict[map] = true
             end
@@ -618,6 +619,8 @@ elseif CLIENT then
         hook.Run("MapVote_VoteStarted")
     end
 
+    --[[
+    -- this is actually a bad idea, SendMapList should handle this
     hook.Add("InitGlobal3Vars", "InitVoteStatus", function(VarType, VarIndex, VarNewValue)
         if VarIndex ~= "MapVote_VoteDate" then return end
         EndDate = VarNewValue
@@ -627,7 +630,7 @@ elseif CLIENT then
 
         MapVote.StartVote()
     end)
-
+    
     hook.Add("Global3VarChanged", "UpdateVoteStatus", function(VarType, VarIndex, VarNewValue)
         if VarIndex ~= "MapVote_VoteDate" then return end
         EndDate = VarNewValue
@@ -637,12 +640,13 @@ elseif CLIENT then
 
         MapVote.StartVote()
     end)
-
+    --]]
     net.Receive("MapVote_SendMapList", function(_, _)
         local maps = net.ReadTable() -- make this not bad later
         print("MapVote: got maps")
         --PrintTable(maps)
         MapVote.maps = maps
+        MapVote.StartVote()
     end)
 
     net.Receive("MapVote_VoteEnded", function(_, _)

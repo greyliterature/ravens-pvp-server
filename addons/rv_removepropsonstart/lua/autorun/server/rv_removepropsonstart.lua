@@ -31,7 +31,7 @@ local MapSettings = {
                 },
             }
         },
-         ["hns_poolparty"] = {
+        ["hns_poolparty"] = {
             ["Blacklists"] = {},
             ["Whitelists"] = {
                 ["GetClass"] = {
@@ -80,6 +80,10 @@ local function RemoveBadEnts()
                     end
                 end
             end
+        end
+
+        if ent.IsGamemodeEntity == true then --
+            MarkedForRemoval = false
         end
 
         if MarkedForRemoval == true then

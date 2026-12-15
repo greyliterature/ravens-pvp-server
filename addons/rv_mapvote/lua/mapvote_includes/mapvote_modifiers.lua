@@ -54,4 +54,6 @@ hook.Add("InitPostEntity", "ModifierSystem", function()
             end
         end
     end
+
+    file.Write("mapvote/modifiers.txt", "")
 end)

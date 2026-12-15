@@ -76,9 +76,9 @@ if SERVER then
         MapVote.FinishVote("")
     end
 
-    SetGlobal3("Float", "MapVote_GracePeriod", MapVote.GracePeriod)
-    SetGlobal3("Float", "MapVote_VoteCancelRatio", MapVote.VoteCancelRatio)
-    SetGlobal3("Float", "MapVote_UniversalRateLimit", MapVote.UniversalRateLimit)
+    SetGlobal3("Float", "MapVote_Config_GracePeriod", MapVote.GracePeriod)
+    SetGlobal3("Float", "MapVote_Config_VoteCancelRatio", MapVote.VoteCancelRatio)
+    SetGlobal3("Float", "MapVote_Config_UniversalRateLimit", MapVote.UniversalRateLimit)
 elseif CLIENT then
     MapVote = {
         TrackingTables = {
@@ -570,9 +570,9 @@ elseif CLIENT then
     --[[-------------------------------------------------------
         CL NET STUFF
     ---------------------------------------------------------]]
-    local PREFIX_NUM_CHARS = string.len("MapVote_")
+    local PREFIX_NUM_CHARS = string.len("MapVote_Config_")
     hook.Add("Global3VarChanged", "DynamicConfigNetworking", function(VarType, VarIndex, VarNewValue)
-        if string.sub(VarIndex, 1, PREFIX_NUM_CHARS) ~= "MapVote_" then return end
+        if string.sub(VarIndex, 1, PREFIX_NUM_CHARS) ~= "MapVote_Config_" then return end
         local subbed = string.sub(VarIndex, PREFIX_NUM_CHARS + 1)
         MapVote[subbed] = tonumber(VarNewValue) -- should tonumber this with an if statement probably
     end)
@@ -1455,7 +1455,7 @@ elseif CLIENT then
     hook.Add("HUDPaint", "MapVoteBindReminder", function()
         if MapVote.MenuOpened == true then return end
         local VoteDate = GetGlobal3("MapVote_VoteDate", 0)
-        local GracePeriodTime = GetGlobal3("MapVote_GracePeriod", OBVIOUSLY_A_FALLBACK_VALUE)
+        local GracePeriodTime = GetGlobal3("MapVote_Config_GracePeriod", OBVIOUSLY_A_FALLBACK_VALUE)
         if VoteDate + GracePeriodTime < CurTime() then return end
         local PastVoteDate = VoteDate < CurTime()
         local GracePeriodText = (PastVoteDate == true and "Switching to: " .. GetGlobal3("MapVote_WinningMap", "N/A") .. "... ") or "Ending in "

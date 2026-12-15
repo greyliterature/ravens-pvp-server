@@ -27,12 +27,12 @@ local ModifierCases = {
     end,
     ["CA"] = function()
         if CLIENT then return end
-        SetGamemode("KOTH")
+        SetGamemode("CA")
         return
     end,
     ["CTF"] = function()
         if CLIENT then return end
-        SetGamemode("KOTH")
+        SetGamemode("CTF")
         return
     end,
     ["HardPoint"] = function()

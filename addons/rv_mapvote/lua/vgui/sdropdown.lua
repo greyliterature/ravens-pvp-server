@@ -155,7 +155,7 @@ function PANEL:Think()
 
         if self.VoterQueue then
             for _, ply in ipairs(self.VoterQueue) do
-                local Avatar = vgui.Create("AvatarImage", self)
+                local Avatar = vgui.Create("AvatarImage", self.VoterGrid)
                 Avatar:SetPlayer(ply, 184)
                 Avatar:SetWide(self.VoterGrid:GetRowHeight())
                 self.VoterGrid:AddItem(Avatar)
@@ -197,23 +197,24 @@ function PANEL:Think()
 end
 
 function PANEL:SetVoters(votertbl)
-    if not IsValid(self.VoterGrid) then
-        self.VoterQueue = votertbl -- queueing this is needed for now, but can probably fix the underlying code to not require it
-        return
+    if self.VoterAvatars then
+        for _, avatar in pairs(self.VoterAvatars) do
+            if IsValid(avatar) then
+                self.VoterGrid:RemoveItem(avatar)
+                avatar:Remove()
+            end
+        end
     end
 
-    for _, tbl in ipairs(self.VoterGrid.Items) do
-        local PanelObject = tbl[1]
-        print("REMOVING!!!!!!!!!!")
-        if IsValid(PanelObject) then self.VoterGrid:RemoveItem(PanelObject) end
-    end
-
+    self.VoterAvatars = {}
     for _, ply in ipairs(votertbl) do
+        if not IsValid(ply) or self.VoterAvatars[ply] then continue end
         local Avatar = vgui.Create("AvatarImage", self)
         Avatar:SetPlayer(ply, 184)
         Avatar:SetWide(self.VoterGrid:GetRowHeight())
         self.VoterGrid:AddItem(Avatar)
         self.VoterGrid:SetRowHeight(self.VoterGrid:GetTall())
+        self.VoterAvatars[ply] = Avatar
     end
 end
 

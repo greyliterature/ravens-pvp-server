@@ -774,12 +774,14 @@ elseif CLIENT then
             ["Title"] = "My Favorites",
             ["Maps"] = {},
         },
-        [2] = {
-            ["Title"] = "Uncategorized",
-            ["Maps"] = {}
-        }
     }
 
+    local UncategorizedCategory = {
+        ["Title"] = "Uncategorized",
+        ["Maps"] = {}
+    }
+
+    table.insert(MapVote.Categories, UncategorizedCategory)
     local MyFavoritesDict = {}
     local function ReadFavorites()
         --[[

@@ -387,12 +387,15 @@ if SERVER then
 
     util.AddNetworkString("MapVote_SendVoters")
     function MapVote.SendVoters(ply)
+        net.Start("MapVote_SendVoters")
         local NumVoters = table.Count(MapVote.TrackingTables.PlayerVotes)
         net.WriteUInt(NumVoters, 7)
         for plyy, mapname in pairs(MapVote.TrackingTables.PlayerVotes) do
             net.WritePlayer(plyy)
             net.WriteString(mapname)
         end
+
+        net.Send(ply)
     end
 
     hook.Add("InitPostEntityStarted", "SendMapVoteToNewPlayers", function(ply, _)
@@ -585,6 +588,7 @@ elseif CLIENT then
     function MapVote.StartVote()
         MapVote.ResetVotes()
         AddNoneSubChoices()
+        timer.Remove("MapVote_VoteChanging_GracePeriod")
         if MapVote.ShouldImmediatelyOpenMenu == true then MapVote.OpenMenu(EndDate) end
         hook.Run("MapVote_VoteStarted")
     end
@@ -645,7 +649,7 @@ elseif CLIENT then
     end
 
     hook.Add("MapVote_PlayerVotedForMap", "TrackVoterTable", function(ply, RemoveVote, MapName, panelobject)
-        MapVote.TrackingTables.PlayerVotes[MapName] = MapVote.TrackingTables.PlayerVotes[MapVote] or {}
+        MapVote.TrackingTables.PlayerVotes[MapName] = MapVote.TrackingTables.PlayerVotes[MapName] or {}
         for map, tbl in pairs(MapVote.TrackingTables.PlayerVotes) do -- clear the player's other votes, inefficient maybe, but works
             tbl[ply] = nil
         end
@@ -658,10 +662,11 @@ elseif CLIENT then
     net.Receive("MapVote_SendVoters", function(_, _)
         local NumVoters = net.ReadUInt(7)
         for i = 1, NumVoters do
-            MapVote.TrackingTables.PlayerVotes[MapName] = MapVote.TrackingTables.PlayerVotes[MapVote] or {}
             local ply = net.ReadPlayer()
             local mapname = net.ReadString()
-            hook.Run("MapVote_PlayerVotedForMap", ply, false, mapname, _)
+            if IsValid(ply) then -- fullupdates can make them null
+                hook.Run("MapVote_PlayerVotedForMap", ply, false, mapname, nil)
+            end
         end
 
         UpdateMapVoteWinnersTable()
@@ -678,11 +683,13 @@ elseif CLIENT then
         end
 
         if #Categories == 0 then Categories[1] = "Uncategorized" end
-        for category, tbl in pairs(MapVote.TrackingTables.CategoryVotes) do -- clear the player's other votes, inefficient maybe, but works
-            tbl[ply] = nil
-            local DropDown = MapVote.DropDowns[category]
-            if not IsValid(DropDown) then continue end
-            DropDown:SetVoters(table.GetKeys(tbl))
+        for category, tbl in pairs(MapVote.TrackingTables.CategoryVotes) do
+            if tbl[ply] then
+                tbl[ply] = nil
+                local DropDown = MapVote.DropDowns[category]
+                if not IsValid(DropDown) then continue end
+                DropDown:SetVoters(table.GetKeys(tbl))
+            end
         end
 
         for _, Title in ipairs(Categories) do
@@ -1247,8 +1254,7 @@ elseif CLIENT then
                     VoteIcon:GetThumbnail()
                     VoteIcons[#VoteIcons + 1] = VoteIcon
                     if MapVote.TrackingTables.PlayerVotes[mapname] then --
-                        local votertbl = table.GetKeys(MapVote.TrackingTables.PlayerVotes[mapname])
-                        VoteIcon.QueuedVoters = votertbl
+                        VoteIcon.QueuedVoters = true
                     end
 
                     local AlreadyFavorited = MyFavoritesDict[mapname]

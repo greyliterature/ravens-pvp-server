@@ -1247,6 +1247,11 @@ elseif CLIENT then
             end
 
             Dropdown:SetMaps(Maps)
+            local QueuedVoters = MapVote.TrackingTables.CategoryVotes[CategoryTitle]
+            if QueuedVoters then --
+                Dropdown.QueuedVoters = table.GetKeys(QueuedVoters)
+            end
+
             Dropdown.CanExpand = #Maps > 0
             function Dropdown:FullyExpandedHook()
                 if IsValid(self.Grid) then return end

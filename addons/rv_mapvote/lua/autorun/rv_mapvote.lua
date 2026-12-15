@@ -130,6 +130,7 @@ if SERVER then
 
     function MapVote.StartVote(time)
         table.DestroyValues(RTV.TrackingTables)
+        timer.Remove("MapVote_VoteChanging_GracePeriod")
         local ShouldDeferVote, err = hook.Run("MapVote_ShouldDeferVote")
         if ShouldDeferVote == true then
             MapVote.DeferVote(time, err)
@@ -357,6 +358,7 @@ if SERVER then
         end
 
         timer.Create("MapVote_VoteChanging_GracePeriod", MapVote.GracePeriod, 1, function()
+            if not MapVote.IsInProgress then return end
             local TrulyFinishedText = "Changing map, " .. DecidedMap
             PrintMessage(HUD_PRINTTALK, TrulyFinishedText)
             MapVote.IsInProgress = false
@@ -605,8 +607,12 @@ elseif CLIENT then
     function MapVote.StartVote()
         MapVote.ResetVotes()
         AddNoneSubChoices()
-        timer.Remove("MapVote_VoteChanging_GracePeriod")
-        if MapVote.ShouldImmediatelyOpenMenu == true then MapVote.OpenMenu(EndDate) end
+        if MapVote.ShouldImmediatelyOpenMenu == true then
+            print("If you want the menu to not immediattely open, set rv_mapvote_immediatelyopen_on_votestart 0")
+            print("If you want to change the menu keybind, change rv_mapvote_menu_keybind")
+            MapVote.OpenMenu(EndDate)
+        end
+
         hook.Run("MapVote_VoteStarted")
     end
 
@@ -795,7 +801,6 @@ elseif CLIENT then
                     continue
                 end
 
-                print(line, "hey")
                 MyFavorites[#MyFavorites + 1] = line
                 MyFavoritesDict[line] = true
             end
@@ -814,7 +819,6 @@ elseif CLIENT then
             NewFileContent = NewFileContent .. mapname .. "\n"
         end
 
-        print(NewFileContent, "waaaaaaaaaaaaaaaaaaa\n\n\n")
         file.Write("ravens/mapvote/mapfavorites.txt", NewFileContent)
     end
 
@@ -969,8 +973,6 @@ elseif CLIENT then
         local VotedForSubChoice = net.ReadString()
         local RemoveVote = net.ReadBool()
         MapVote.TrackingTables.MyModifierVotes[VotedForModifier] = (RemoveVote == false and VotedForSubChoice) or nil
-        PrintTable(MapVote.TrackingTables.MyModifierVotes)
-        print("wa")
     end)
 
     -- col
@@ -1082,7 +1084,6 @@ elseif CLIENT then
             end
 
             local SubChoiceMargin = ScrH() * 0.005
-            print(TotalSubChoiceTextSize, "daaaaaaaaa")
             --local RowCount = CalculateRowCount(TotalSubChoiceTextSize + SubChoiceRowGap + SubChoiceSpacerPanelSize, ModifierHeader:GetWide(), #SubChoices)
             --local SubChoiceHeight = SixtyFour * 0.5
             --local SubChoiceGridHeight = RowCount * SubChoiceHeight + (RowCount - 1) * SubChoiceRowGap + SubChoiceRowGap

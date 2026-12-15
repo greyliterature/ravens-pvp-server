@@ -648,7 +648,7 @@ elseif CLIENT then
         print("MapVote: got maps")
         --PrintTable(maps)
         MapVote.maps = maps
-        MapVote.StartVote(GetGlobal3("MapVote_VoteDate", 0))
+        MapVote.StartVote()
     end)
 
     net.Receive("MapVote_VoteEnded", function(_, _)

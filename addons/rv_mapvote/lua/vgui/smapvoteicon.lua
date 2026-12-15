@@ -39,6 +39,7 @@ local function RequestMapWSID(panel, mapname) -- should this be batched? is net 
     net.SendToServer()
     timer.Create(mapname .. "Timeout", TimeoutDelay, 1, function()
         if MapMaterials[mapname] then return end
+        if not IsValid(MapsToPanel[mapname]) then return end
         print("MapWSID request timed out for " .. mapname)
         MapMaterials[mapname] = ERROR_DOWNLOADING_MAT
     end)
@@ -188,8 +189,9 @@ function PANEL:Think()
     if not self.BeforeFirstThink or not self.QueuedVoters then return end
     if self.Grid:GetWide() <= 0 or self.Grid:GetTall() <= 0 then return end
     self.BeforeFirstThink = nil
-    local v = MapVote.TrackingTables.PlayerVotes[self:GetMapName()]
-    self:SetVoters(v and table.GetKeys(v) or {})
+    local QueuedVoters = MapVote.TrackingTables.PlayerVotes[self:GetMapName()]
+    if not QueuedVoters then return end
+    self:SetVoters(QueuedVoters)
 end
 
 function PANEL:OnHeartPress()

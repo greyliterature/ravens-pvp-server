@@ -501,12 +501,11 @@ if SERVER then
     function MapVote.SetPlayerVotedForModifier(ply, ModifierTitle, SubChoiceTitle)
         MapVote.TrackingTables.ModifierVotes[ply] = MapVote.TrackingTables.ModifierVotes[ply] or {}
         --
-        local LastModifierTitleVote, _ = next(MapVote.TrackingTables.ModifierVotes[ply])
         local LastSubChoiceVote = MapVote.TrackingTables.ModifierVotes[ply][ModifierTitle]
         local RemoveOrKeepVote = (LastSubChoiceVote ~= SubChoiceTitle and SubChoiceTitle) or nil
         MapVote.TrackingTables.ModifierVotes[ply][ModifierTitle] = RemoveOrKeepVote
         if LastSubChoiceVote then -- the old vote was changed, so send an update annoucnement
-            SetGlobal3("Int", "MapVote_Modifier_" .. ModifierTitle .. "_" .. LastSubChoiceVote, MapVote.GetSubChoiceVoteCount(LastModifierTitleVote, LastSubChoiceVote))
+            SetGlobal3("Int", "MapVote_Modifier_" .. ModifierTitle .. "_" .. LastSubChoiceVote, MapVote.GetSubChoiceVoteCount(ModifierTitle, LastSubChoiceVote))
         end
 
         SetGlobal3("Int", "MapVote_Modifier_" .. ModifierTitle .. "_" .. SubChoiceTitle, MapVote.GetSubChoiceVoteCount(ModifierTitle, SubChoiceTitle))

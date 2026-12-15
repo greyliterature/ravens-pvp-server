@@ -326,6 +326,7 @@ if SERVER then
             return
         end
 
+        timer.Remove("MapVote_VoteChanging_GracePeriod")
         --
         net.Start("MapVote_VoteEnded")
         net.WriteBool(CanceledMessage ~= nil)

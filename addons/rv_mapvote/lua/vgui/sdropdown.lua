@@ -164,6 +164,11 @@ function PANEL:Think()
 
             self.VoterQueue = nil
         end
+
+        if self.QueuedVoters then
+            self:SetVoters(self.QueuedVoters)
+            self.QueuedVoters = nil
+        end
     end
 
     if self.Expanding == true then

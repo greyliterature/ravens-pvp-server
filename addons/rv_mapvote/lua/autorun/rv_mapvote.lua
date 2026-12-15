@@ -156,8 +156,9 @@ if SERVER then
 
         MapVote.CurrentEndDate = EndDate
         MapVote.IsInProgress = true
-        MapVote.SendMapList()
         SetGlobal3("Float", "MapVote_VoteDate", EndDate)
+        MapVote.SendMapList()
+        print("MapVote: Starting vote that ends in " .. string.NiceTime(EndDate - CurTime()))
         timer.Simple(0, function()
             --
             ChatPrintColor({"COLOR_CSGO_VERYGREEN", "Map vote started"})
@@ -608,6 +609,7 @@ elseif CLIENT then
 
     local EndDate = 0
     function MapVote.StartVote()
+        EndDate = GetGlobal3("MapVote_VoteDate", 0)
         MapVote.ResetVotes()
         AddNoneSubChoices()
         if MapVote.ShouldImmediatelyOpenMenu == true then
@@ -646,7 +648,7 @@ elseif CLIENT then
         print("MapVote: got maps")
         --PrintTable(maps)
         MapVote.maps = maps
-        MapVote.StartVote()
+        MapVote.StartVote(GetGlobal3("MapVote_VoteDate", 0))
     end)
 
     net.Receive("MapVote_VoteEnded", function(_, _)
@@ -996,6 +998,7 @@ elseif CLIENT then
     local HeaderSize = ScrH() * 0.05
     function MapVote.OpenMenu(EndTime)
         ReadFavorites()
+        EndTime = EndTime or GetGlobal3("")
         MapVote.EndTime = EndTime -- is this necessary?
         if IsValid(MapVote.Panel) then
             MapVote.Panel.RemovingFromLUA = true
@@ -1030,7 +1033,7 @@ elseif CLIENT then
 
         timer.Create("AutoRemoveVotePanel", EndTime - CurTime(), 1, function()
             if not IsValid(ScreenPanel) then return end
-            print("removing")
+            print("removing because of autoremover, end time: " .. EndTime)
             ScreenPanel:Remove()
         end)
 

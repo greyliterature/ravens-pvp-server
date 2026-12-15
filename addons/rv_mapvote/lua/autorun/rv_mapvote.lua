@@ -59,7 +59,7 @@ if SERVER then
         IsInProgress = false,
         IsVoteDeferred = false,
         QueuedVoteTime = 1,
-        DefaultDuration = 3630,
+        DefaultDuration = 7620,
         CurrentEndDate = 0,
         Config = {
             BlacklistedMaps = {

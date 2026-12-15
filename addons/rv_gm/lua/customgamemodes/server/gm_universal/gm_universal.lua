@@ -160,13 +160,17 @@ end
 AddGamemodeHook("PlayerInitialSpawn", "KillOnJoin", function(ply, _)
     local ShouldSpectateOnJoin = hook.Run("ShouldSpectateOnJoin", ply)
     if ShouldSpectateOnJoin ~= true then return end
-    ply:KillSilent()
+    timer.Simple(0, function()
+        ply:KillSilent()
+        print(ply:Nick() .. " should be dead from killsilent")
+    end)
 end)
 
 AddGamemodeHook("InitPostEntityStarted", "SetSpectateOnJoin", function(ply)
     ply.FullyLoaded = true
     local ShouldSpectateOnJoin = hook.Run("ShouldSpectateOnJoin", ply)
     if ShouldSpectateOnJoin ~= true then return end
+    print("Forcing spec on " .. ply:Nick())
     rv_gm.ForcePlayerToSpectate(ply, nil)
     return
 end)
@@ -379,6 +383,7 @@ end
 function rv_gm.CreateGamemodeEntity(class)
     local ent = ents.Create(class)
     GamemodeEntities[#GamemodeEntities + 1] = ent
+    ent.IsGamemodeEntity = true
     return ent
 end
 
@@ -472,6 +477,11 @@ function rv_gm.CreateDollFlagBase(vec, teamindex, spawnwithflag)
     local trigger = rv_gm.CreateTrigger(Vector(0, 0, 0), FlagBase, FlagBaseDetectionMins, FlagBaseDetectionMaxes, team.GetColor(teamindex), starttouchfunc, nil, nil)
     trigger.TeamIndex = teamindex
     trigger.IsBase = true
+    FlagBase:CallOnRemove("CTFEntityTracking", function()
+        CTFEntities[FlagBase] = nil
+        return
+    end)
+
     CTFEntities[FlagBase] = true
     return FlagBase
 end
@@ -504,6 +514,11 @@ function rv_gm.CreateDollFlag(vec, teamindex)
         if string.upper(rv_gm.CurrentGamemode) ~= "CTF" then return end
         PrintMessage(HUD_PRINTTALK, ent.TeamIndex .. " flag removed somehow, respawning")
         rv_gm.CreateDollFlag(vec, teamindex)
+        return
+    end)
+
+    FlagBase:CallOnRemove("CTFEntityTracking", function()
+        CTFEntities[doll] = nil
         return
     end)
 
@@ -606,7 +621,6 @@ AddGamemodeHook("OnPlayerPhysicsDrop", "NetworkGravGunForFlags", function(ply, e
     NetworkGravGunDropForFlags(ply, ent)
     return
 end)
-
 
 AddGamemodeHook("GravGunOnDropped", "NetworkGravGunForFlags", function(ply, ent)
     NetworkGravGunDropForFlags(ply, ent)

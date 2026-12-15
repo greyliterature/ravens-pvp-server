@@ -365,7 +365,7 @@ if SERVER then
             MapVote.IsInProgress = false
             SetGlobal3("Float", "MapVote_VoteDate", 0) -- 0 inferred by client as basically not in progress
             file.Write("mapvote/modifiers.txt", util.TableToJSON(ModifierTableForJSON))
-            --RunConsoleCommand("changelevel" .. DecidedMap)
+            RunConsoleCommand("changelevel", DecidedMap)
         end)
     end
 

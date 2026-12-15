@@ -517,7 +517,7 @@ function rv_gm.CreateDollFlag(vec, teamindex)
         return
     end)
 
-    FlagBase:CallOnRemove("CTFEntityTracking", function()
+    doll:CallOnRemove("CTFEntityTracking", function()
         CTFEntities[doll] = nil
         return
     end)

@@ -569,10 +569,6 @@ if SERVER then
         SetGlobal3("Int", "MapVote_NumberOfCancellers", (MapVote.TrackingTables.PlayerSkipVotes[ply] and 1) or 0)
     end)
 elseif CLIENT then
-    if MapVote and IsValid(MapVote.Panel) then -- for autorefresh
-        MapVote.Panel:Remove()
-    end
-
     --[[-------------------------------------------------------
         LOGIC / HELPER STUFF
     ---------------------------------------------------------]]
@@ -985,16 +981,21 @@ elseif CLIENT then
     local color_transparentish_black = Color(0, 0, 0, 155)
     local color_green = Color(0, 128, 0)
     local color_yellow = Color(128, 128, 0)
+    local color_yellower = Color(255, 255, 0)
     --
     local SixtyFour = ScrH() * 0.059259999 -- basically 64
     local IconSize = ScrH() * 0.15
     local RowGap = ScrH() * 0.005
     local HeaderSize = ScrH() * 0.05
     function MapVote.OpenMenu(EndTime)
-        MapVote.MenuOpened = true
         ReadFavorites()
         MapVote.EndTime = EndTime -- is this necessary?
-        if IsValid(MapVote.Panel) then MapVote.Panel:Remove() end
+        if IsValid(MapVote.Panel) then
+            MapVote.Panel.RemovingFromLUA = true
+            MapVote.Panel:Remove()
+        end
+
+        MapVote.MenuOpened = true
         local ScreenPanel = vgui.Create("DFrame") -- this is needed to make the search bar editable, sigh
         ScreenPanel:SetSize(ScrW(), ScrH())
         ScreenPanel:SetMouseInputEnabled(true)
@@ -1008,7 +1009,11 @@ elseif CLIENT then
         end
 
         ScreenPanel:MakePopup()
-        function ScreenPanel.OnRemove(_)
+        function ScreenPanel.OnRemove(self)
+            if self.RemovingFromLUA == true then -- this fixes the menu being opened from a new vote but the code setting MenuOpened = nil 
+                return
+            end
+
             MapVote.MenuOpened = nil
         end
 
@@ -1127,7 +1132,7 @@ elseif CLIENT then
                     local title = self.SubChoiceTitle
                     local VoteCount = GetGlobal3("MapVote_Modifier_" .. ModifierTitle .. "_" .. SubChoiceTitle, 0)
                     draw.SimpleText(title .. " - ", MapVote.iconFont(ModifierFontSize), SubChoiceTextMargin, h * 0.5, color_white, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
-                    local col = ((MapVote.TrackingTables.MyModifierVotes[ModifierTitle] and MapVote.TrackingTables.MyModifierVotes[ModifierTitle] == SubChoiceTitle and color_yellow) or (VoteCount == HighestSubChoiceVoteCount and color_green)) or color_white
+                    local col = ((MapVote.TrackingTables.MyModifierVotes[ModifierTitle] and MapVote.TrackingTables.MyModifierVotes[ModifierTitle] == SubChoiceTitle and ((VoteCount == HighestSubChoiceVoteCount and color_yellower) or color_yellow)) or (VoteCount == HighestSubChoiceVoteCount and color_green)) or color_white
                     draw.SimpleText(VoteCount, MapVote.iconFont(ModifierFontSize), SubChoiceTextMargin + MainTextW, h * 0.5, col, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
                 end
 

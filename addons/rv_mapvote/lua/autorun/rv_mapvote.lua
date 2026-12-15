@@ -357,6 +357,7 @@ if SERVER then
             ModifierTableForJSON[modifiername] = SubChoiceToInternalName
         end
 
+        print("MapVote: Grace period ending in " .. string.NiceTime(MapVote.GracePeriod))
         timer.Create("MapVote_VoteChanging_GracePeriod", MapVote.GracePeriod, 1, function()
             if not MapVote.IsInProgress then return end
             local TrulyFinishedText = "Changing map, " .. DecidedMap

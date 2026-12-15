@@ -17,7 +17,7 @@ local MapsToPanel = {}
 local MapNameToWSID = {}
 local MapMaterials = {}
 -- panel is for the queue system table to remember
-local TimeoutDelay = 5
+local TimeoutDelay = 15
 local function RequestMapWSID(panel, mapname) -- should this be batched? is net messages 1 by 1 sig worse than a large net message? probably
     print("MapVote: Requesting WSID for " .. mapname)
     if MapMaterials[mapname] then
@@ -103,21 +103,35 @@ net.Receive("MapVote_votemap_announcement", function(_, _)
     local RemoveVote = net.ReadBool()
     local MapName = net.ReadString()
     local ply = net.ReadPlayer()
-    local MapPanels = MapToPanels[MapName]
-    if MapPanels then
-        for _, MapPanel in pairs(MapPanels) do
-            if not IsValid(MapPanel) then continue end
-            if RemoveVote == false then
-                print("vote")
-                MapPanel:VoteForMap(ply, true)
-            else
-                print("remove")
-                MapPanel:RemoveVoteForMap(ply, true)
+    local OldMapName = nil
+    for mapname, voters in pairs(MapVote.TrackingTables.PlayerVotes) do
+        if voters[ply] then
+            OldMapName = mapname
+            break
+        end
+    end
+
+    local OldMapPanels = MapToPanels[OldMapName]
+    if OldMapPanels then
+        for _, panel in ipairs(OldMapPanels) do
+            if IsValid(panel) then --
+                panel:RemoveVoteForMap(ply, true)
             end
         end
     end
 
-    hook.Run("MapVote_PlayerVotedForMap", ply, RemoveVote, MapName, MapPanel)
+    if not RemoveVote then
+        local NewMapPanels = MapToPanels[MapName]
+        if NewMapPanels then
+            for _, panel in ipairs(NewMapPanels) do
+                if IsValid(panel) then --
+                    panel:VoteForMap(ply, true)
+                end
+            end
+        end
+    end
+
+    hook.Run("MapVote_PlayerVotedForMap", ply, RemoveVote, MapName)
 end)
 
 -- SVoteIcon
@@ -174,7 +188,8 @@ function PANEL:Think()
     if not self.BeforeFirstThink or not self.QueuedVoters then return end
     if self.Grid:GetWide() <= 0 or self.Grid:GetTall() <= 0 then return end
     self.BeforeFirstThink = nil
-    self:SetVoters(self.QueuedVoters)
+    local v = MapVote.TrackingTables.PlayerVotes[self:GetMapName()]
+    self:SetVoters(v and table.GetKeys(v) or {})
 end
 
 function PANEL:OnHeartPress()
@@ -221,12 +236,6 @@ function PANEL:Paint(w, h)
     draw.SimpleText(self:GetMapName(), MapVote.iconFont(baseFontSize), 0, 0, colorTextPrimary, TEXT_ALIGN_LEFT, TEXT_ALIGN_BOTTOM)
 end
 
-local PlayerVotes = {} -- ply = mapnaem
-hook.Add("MapVote_VoteStarted", "ClearVoteIconPlayerVotesTable", function()
-    PlayerVotes = {}
-    return
-end)
-
 -- forced arg is used by the net.receive callback to force past the localplayer return
 function PANEL:RemoveVoteForMap(ply, forced)
     if not self.Votes[ply] then return end
@@ -246,34 +255,28 @@ function PANEL:RemoveVoteForMap(ply, forced)
     end
 
     self.PlayerAvatars[ply] = nil
-    PlayerVotes[ply] = nil
 end
 
 local LastVoteTime = 0
 -- forced arg is used by the net.receive callback to force past the localplayer return
 function PANEL:VoteForMap(ply, forced)
-    local LastVotedMap = PlayerVotes[ply]
-    if LastVotedMap and LastVotedMap ~= self:GetMapName() then
-        for _, panel in pairs(MapToPanels[LastVotedMap]) do
-            if IsValid(panel) then panel:RemoveVoteForMap(ply, true) end
-        end
-    end
-
+    local mapname = self:GetMapName()
     if ply == LocalPlayer() and not forced then
-        if LastVoteTime + GetGlobal3("MapVote_UniversalRateLimit", 0.1) > CurTime() then -- this is just for prediction, and is also done serverside 
-            return
-        end
-
+        if LastVoteTime + GetGlobal3("MapVote_UniversalRateLimit", 0.1) > CurTime() then return end
         LastVoteTime = CurTime()
         net.Start("rv_mapvote_vote_map")
-        local RequestRemove = PlayerVotes[ply] == self:GetMapName()
+        local LastVotedMap = nil
+        for MapName, voters in pairs(MapVote.TrackingTables.PlayerVotes) do
+            if voters[ply] then LastVotedMap = MapName end
+        end
+
+        local RequestRemove = LastVotedMap == self:GetMapName()
         net.WriteBool(RequestRemove) -- bool of whether or not we're removing the vote
-        net.WriteString(self:GetMapName())
+        net.WriteString(mapname)
         net.SendToServer()
         return
     end
 
-    PlayerVotes[ply] = self:GetMapName()
     if self.PlayerAvatars[ply] then return end
     self.Votes[ply] = true
     local IconSize = self:GetTall() * 0.2 -- this shouldnt be static, but ignorable for now
@@ -286,19 +289,12 @@ function PANEL:VoteForMap(ply, forced)
 end
 
 function PANEL:SetVoters(votertbl)
-    for _, tbl in ipairs(self.Grid.Items) do
-        local PanelObject = tbl[1]
-        if IsValid(PanelObject) then self.Grid:RemoveItem(PanelObject) end
+    for ply in pairs(self.Votes) do
+        self:RemoveVoteForMap(ply, true)
     end
 
     for _, ply in ipairs(votertbl) do
         self:VoteForMap(ply, true)
-    end
-end
-
-function PANEL:Debug_VoteEveryone()
-    for _, ply in player.Iterator() do
-        self:VoteForMap(ply)
     end
 end
 

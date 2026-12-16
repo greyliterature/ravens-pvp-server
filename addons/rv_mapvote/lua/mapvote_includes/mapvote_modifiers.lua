@@ -19,24 +19,32 @@ local ModifiersFile = file.Read("mapvote/modifiers.txt", "DATA")
 if not ModifiersFile then return end
 local ModifiersTable = util.JSONToTable(ModifiersFile)
 if not ModifiersTable then return end
+local function GetPlayerCount()
+    return player.GetCountConnecting() + player.GetCount()
+end
+
 local ModifierCases = {
     ["KOTH"] = function()
         if CLIENT then return end
+        if GetPlayerCount() < 2 then return end
         SetGamemode("KOTH")
         return
     end,
     ["CA"] = function()
         if CLIENT then return end
+        if GetPlayerCount() < 2 then return end
         SetGamemode("CA")
         return
     end,
     ["CTF"] = function()
         if CLIENT then return end
+        if GetPlayerCount() < 2 then return end
         SetGamemode("CTF")
         return
     end,
     ["HardPoint"] = function()
         if CLIENT then return end
+        if GetPlayerCount() < 2 then return end
         SetGamemode("HardPoint")
         return
     end,
@@ -49,7 +57,6 @@ hook.Add("InitPostEntity", "ModifierSystem", function()
         if VotedForModifier and VotedForModifier ~= "" then -- the modifier was voted for in the txt file 
             local Switch = ModifierCases[VotedForModifier]
             if Switch then --
-                print("HIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIiiaaaaaaaaaaaaa")
                 Switch()
             end
         end

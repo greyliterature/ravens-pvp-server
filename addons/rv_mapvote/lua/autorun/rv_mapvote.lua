@@ -636,7 +636,7 @@ elseif CLIENT then
             MapVote.OpenMenu(EndDate)
         end
 
-        if not system.HasFocus() and GetConVar("rv_mapvote_should_flash_icon"):GetBool() == true then --
+        if not system.HasFocus() and MapVote.ShouldFlashIcon == true then --
             system.FlashWindow()
         end
 
@@ -1481,6 +1481,12 @@ elseif CLIENT then
     Convars 
 -----------------------------------------------------]]
     CreateConVar("rv_mapvote_should_flash_icon", "1", FCVAR_ARCHIVE, "Whether or not to flash the GMod icon when a mapvote starts.")
+    MapVote.ShouldFlashIcon = GetConVar("rv_mapvote_should_flash_icon"):GetBool()
+    cvars.AddChangeCallback("rv_mapvote_should_flash_icon", function(_, _, new)
+        MapVote.ShouldFlashIcon = tobool(new)
+        return
+    end, "rv_mapvote_should_flash_icon")
+
     CreateConVar("rv_mapvote_menu_keybind", "F3", FCVAR_ARCHIVE, "The keybind for opening the mapvote menu")
     local MenuKeybind = GetConVar("rv_mapvote_menu_keybind"):GetString()
     local MenuKeybindCode = input.GetKeyCode(MenuKeybind)

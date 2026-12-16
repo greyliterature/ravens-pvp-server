@@ -59,7 +59,7 @@ if SERVER then
         IsInProgress = false,
         IsVoteDeferred = false,
         QueuedVoteTime = 1,
-        DefaultDuration = 30,
+        DefaultDuration = 60,
         CurrentEndDate = 0,
         Config = {
             BlacklistedMaps = {
@@ -186,6 +186,10 @@ if SERVER then
         net.Start("MapVote_VoteEnded")
         net.WriteBool(true)
         net.Broadcast()
+    end
+
+    function MapVote.Cancel()
+        MapVote.CancelVote()
     end
 
     --timer.Simple(0, function() MapVote.StartVote() end)

@@ -636,6 +636,10 @@ elseif CLIENT then
             MapVote.OpenMenu(EndDate)
         end
 
+        if not system.HasFocus() and GetConVar("rv_mapvote_should_flash_icon"):GetBool() == true then --
+            system.FlashWindow()
+        end
+
         hook.Run("MapVote_VoteStarted")
     end
 
@@ -1473,6 +1477,10 @@ elseif CLIENT then
         hook.Run("MapVote_VotePanelOpened")
     end
 
+    --[[---------------------------------------------------
+    Convars 
+-----------------------------------------------------]]
+    CreateConVar("rv_mapvote_should_flash_icon", "1", FCVAR_ARCHIVE, "Whether or not to flash the GMod icon when a mapvote starts.")
     CreateConVar("rv_mapvote_menu_keybind", "F3", FCVAR_ARCHIVE, "The keybind for opening the mapvote menu")
     local MenuKeybind = GetConVar("rv_mapvote_menu_keybind"):GetString()
     local MenuKeybindCode = input.GetKeyCode(MenuKeybind)
@@ -1491,6 +1499,9 @@ elseif CLIENT then
         return
     end, "rv_mapvote_immediatelyopen_on_votestart")
 
+    --[[---------------------------------------------------
+    HUD stuff
+-----------------------------------------------------]]
     local OBVIOUSLY_A_FALLBACK_VALUE = -9999
     hook.Add("HUDPaint", "MapVoteBindReminder", function()
         if MapVote.MenuOpened == true then return end

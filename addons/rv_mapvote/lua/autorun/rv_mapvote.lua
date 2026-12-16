@@ -399,14 +399,14 @@ if SERVER then
         --]]
         local maps = file.Find("maps/*.bsp", "GAME") -- make this include hotloaded too, and make that its own category
         local ValidMaps = {}
-        for i, map in ipairs(maps) do
+        for _, map in ipairs(maps) do
             local Subbed = map:sub(1, -5) -- strip .bsp
             if MapVote.Config.BlacklistedMaps[Subbed] then
                 print("Not adding " .. map .. " to map list, blacklisted")
                 continue
             end
 
-            ValidMaps[i] = Subbed
+            ValidMaps[#ValidMaps + 1] = Subbed
         end
 
         MapVote._maps = ValidMaps
@@ -414,7 +414,7 @@ if SERVER then
     end
 
     function MapVote.GetMapDict()
-        if #MapVote.TrackingTables.MapDict == 0 then
+        if table.Count(MapVote.TrackingTables.MapDict) == 0 then
             for _, map in ipairs(MapVote.GetMapList()) do
                 MapVote.TrackingTables.MapDict[map] = true
             end
@@ -664,7 +664,7 @@ elseif CLIENT then
         local maps = net.ReadTable() -- make this not bad later
         print("MapVote: got maps")
         --PrintTable(maps)
-        MapVote.maps = maps
+        MapVote.maps = table.ClearKeys(maps)
         MapVote.StartVote()
     end)
 

@@ -271,13 +271,14 @@ if SERVER then
         end)
 
         local WinningSubChoices = {}
-        local HighestScore = RankedScores[1].score
+        local HighestScore = (RankedScores[1] and RankedScores[1].score) or 0
         for i = 1, #RankedScores do -- allow ties
             local subchoice = RankedScores[i].subchoice
             local score = RankedScores[i].score
             if score < HighestScore then break end
             WinningSubChoices[#WinningSubChoices + 1] = subchoice
         end
+
         return WinningSubChoices
     end
 
@@ -641,7 +642,9 @@ elseif CLIENT then
         end
 
         if MapVote.StartSound ~= "" then --
-            surface.PlaySound(MapVote.StartSound) end
+            surface.PlaySound(MapVote.StartSound)
+        end
+
         hook.Run("MapVote_VoteStarted")
     end
 

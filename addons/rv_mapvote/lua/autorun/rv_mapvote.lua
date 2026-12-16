@@ -42,14 +42,18 @@ if SERVER then
     end
 end
 
-local oldIncludingForReferencing = _G["IncludingForReferencing"]
-_G["IncludingForReferencing"] = true
-local Modifiers = include("mapvote_includes/mapvote_modifiers.lua")
-_G["IncludingForReferencing"] = oldIncludingForReferencing
-for _, tbl in ipairs(Modifiers) do
-    if not tbl["SubChoices"]["None"] then tbl["SubChoices"]["None"] = "" end
+local Modifiers = nil
+local function UpdateModifiers()
+    local oldIncludingForReferencing = _G["IncludingForReferencing"]
+    _G["IncludingForReferencing"] = true
+    Modifiers = include("mapvote_includes/mapvote_modifiers.lua")
+    _G["IncludingForReferencing"] = oldIncludingForReferencing
+    for _, tbl in ipairs(Modifiers) do
+        if not tbl["SubChoices"]["None"] then tbl["SubChoices"]["None"] = "" end
+    end
 end
 
+UpdateModifiers()
 include("mapvote_includes/mapvote_modifiers.lua")
 --[[---------------------------------------------------
     Inits
@@ -178,20 +182,6 @@ if SERVER then
 
     function MapVote.Start(time)
         MapVote.StartVote(time)
-    end
-
-    function MapVote.CancelVote() -- alias for stopmapvote ulx command
-        --local CancelledEarly = "" -- PrintMessage doesn't do anything with empty strings, so this is safe
-        --MapVote.FinishVote(CancelledEarly)
-        MapVote.IsInProgress = false
-        SetGlobal3("Float", "MapVote_VoteDate", 0) -- 0 inferred by client as basically not in progress
-        net.Start("MapVote_VoteEnded")
-        net.WriteBool(true)
-        net.Broadcast()
-    end
-
-    function MapVote.Cancel()
-        MapVote.CancelVote()
     end
 
     --timer.Simple(0, function() MapVote.StartVote() end)
@@ -339,15 +329,12 @@ if SERVER then
         ResetModifierNetworkedVars()
     end
 
-    util.AddNetworkString("MapVote_VoteEnded")
-    function MapVote.FinishVote(CanceledMessage)
-        if not MapVote.IsInProgress then -- does this check even matter 
-            return
-        end
-
+    function MapVote.CancelVote(CanceledMessage)
+        MapVote.IsInProgress = false
+        SetGlobal3("Float", "MapVote_VoteDate", 0) -- 0 inferred by client as basically not in progress
         --
         net.Start("MapVote_VoteEnded")
-        net.WriteBool(CanceledMessage ~= nil)
+        net.WriteBool(true)
         net.Broadcast()
         --
         if CanceledMessage then --
@@ -355,6 +342,17 @@ if SERVER then
             timer.Remove("MapVote_VoteChanging_GracePeriod")
             timer.Remove("MapVote_VoteFinishTimer")
             SetGlobal3("Float", "MapVote_VoteDate", 0) -- 0 inferred by client as basically not in progress
+            return
+        end
+    end
+
+    function MapVote.Cancel() -- alias for stopmapvote ulx command
+        MapVote.CancelVote()
+    end
+
+    util.AddNetworkString("MapVote_VoteEnded")
+    function MapVote.FinishVote()
+        if not MapVote.IsInProgress then -- does this check even matter 
             return
         end
 
@@ -586,8 +584,8 @@ if SERVER then
         PlayerSkipVotesRateLimitTracking[ply] = CurTime()
         MapVote.TrackingTables.PlayerSkipVotes[ply] = (MapVote.TrackingTables.PlayerSkipVotes[ply] == nil and true) or nil -- toggle their cancel
         print("MapVote: " .. ply:Nick() .. ((MapVote.TrackingTables.PlayerSkipVotes[ply] == nil and " un") or " ") .. "voted to cancel the vote")
-        if table.Count(MapVote.TrackingTables.PlayerSkipVotes) > GetGlobal3("MapVote_VoteCancelRatio", 0.75) * player.GetCount() then --
-            MapVote.FinishVote("Map vote finished because " .. table.Count(MapVote.TrackingTables.PlayerSkipVotes) .. " players voted to cancel")
+        if table.Count(MapVote.TrackingTables.PlayerSkipVotes) > GetGlobal3("MapVote_VoteCancelRatio", 0.75) * #player.GetHumans() then --
+            MapVote.CancelVote("Map vote finished because " .. table.Count(MapVote.TrackingTables.PlayerSkipVotes) .. " players voted to cancel")
         end
 
         SetGlobal3("Int", "MapVote_NumberOfCancellers", (MapVote.TrackingTables.PlayerSkipVotes[ply] and 1) or 0)
@@ -843,7 +841,7 @@ elseif CLIENT then
     local TextMargin = ScrW() * 0.0105
     function MapVote.MakeCheckBoxes(parent, numcheckboxes)
         if not IsValid(parent) then return end
-        local NumPlayers = math.ceil(MapVote.PlayerCount * GetGlobal3("MapVote_VoteCancelRatio", 0.75))
+        local NumPlayers = math.ceil((MapVote.PlayerCount or #player.GetHumans()) * GetGlobal3("MapVote_VoteCancelRatio", 0.75))
         local CheckBoxesToMake = numcheckboxes or NumPlayers
         local CheckBoxSize = 32
         local CheckBoxSpacing = ScrW() * 0.0075
@@ -905,17 +903,22 @@ elseif CLIENT then
         end
     end
 
-    MapVote.PlayerCount = player.GetCount()
     gameevent.Listen("player_disconnect")
     hook.Add("player_disconnect", "UpdateCheckboxes", function()
-        MapVote.PlayerCount = MapVote.PlayerCount - 1
+        MapVote.PlayerCount = #player.GetHumans()
         MapVote.MakeCheckBoxes(MapVote.BottomHeader)
     end)
 
+    local OBVIOUSLY_A_FALLBACK_VALUE = -9999
     gameevent.Listen("player_activate")
     hook.Add("player_activate", "UpdateCheckboxes", function()
+        local VoteDate = GetGlobal3("MapVote_VoteDate", OBVIOUSLY_A_FALLBACK_VALUE)
+        local GracePeriodTime = GetGlobal3("MapVote_Config_GracePeriod", OBVIOUSLY_A_FALLBACK_VALUE)
+        if VoteDate + GracePeriodTime < CurTime() then return end
         MapVote.PlayerCount = MapVote.PlayerCount + 1
         MapVote.MakeCheckBoxes(MapVote.BottomHeader)
+        UpdateModifiers()
+        MapVote.CreateModifierPanels(nil)
     end)
 
     MapVote.UpdateCheckBoxes()
@@ -998,12 +1001,114 @@ elseif CLIENT then
     local color_yellower = Color(255, 255, 0)
     --
     local SixtyFour = ScrH() * 0.059259999 -- basically 64
+    local LastModifiers = {}
+    function MapVote.CreateModifierPanels()
+        for _, Modifier in ipairs(LastModifiers) do
+            if IsValid(Modifier) then
+                Modifier:Remove()
+                continue
+            end
+        end
+
+        LastModifiers = {}
+        local parent = MapVote.ModifierPanelParent
+        if not IsValid(MapVote.ModifierPanelParent) then return end
+        local SubChoiceDockMarginHoriz = parent:GetWide() * 0.05
+        local SubChoiceDockMarginVert = parent:GetTall() * 0.01
+        --local ModifierHeaders = {}
+        local SubChoiceSpacerPanelSize = ScrW() * 0.005
+        --local ModifierTitleTextMargin = ScrW() * 0.01
+        local VoterTextMargin = ScrW() * 0.006
+        local SubChoiceTextMargin = ScrW() * 0.005
+        local ModifierFontSize = 18
+        local HeaderMargin = ScrH() * 0.005
+        for _, tbl in ipairs(Modifiers) do
+            local ModifierTitle = tbl["Title"] or "N/A"
+            local SubChoices = tbl["SubChoices"]
+            local ModifierHeader = vgui.Create("DPanel", parent)
+            ModifierHeader:DockMargin(0, 0, 0, SubChoiceDockMarginVert)
+            ModifierHeader:Dock(TOP)
+            ModifierHeader:SetWide(parent:GetWide() - SubChoiceDockMarginHoriz)
+            LastModifiers[#LastModifiers + 1] = ModifierHeader
+            local TotalSubChoiceTextSize = 0
+            surface.SetFont(MapVote.iconFont(ModifierFontSize))
+            for SubChoice, _ in ipairs(SubChoices) do
+                local TextW, _ = surface.GetTextSize(SubChoice)
+                TotalSubChoiceTextSize = TotalSubChoiceTextSize + TextW
+            end
+
+            local SubChoiceMargin = ScrH() * 0.005
+            --local RowCount = CalculateRowCount(TotalSubChoiceTextSize + SubChoiceRowGap + SubChoiceSpacerPanelSize, ModifierHeader:GetWide(), #SubChoices)
+            --local SubChoiceHeight = SixtyFour * 0.5
+            --local SubChoiceGridHeight = RowCount * SubChoiceHeight + (RowCount - 1) * SubChoiceRowGap + SubChoiceRowGap
+            --ModifierHeader:SetTall(SixtyFour + SubChoiceGridHeight + HeaderMargin)
+            --ModifierHeader.SubChoicePanels = {}
+            local ModifierHeaderHeight = SixtyFour * 0.5
+            function ModifierHeader.Paint(_, w, h)
+                surface.SetDrawColor(color_black)
+                surface.DrawRect(0, 0, w, ModifierHeaderHeight)
+                surface.SetDrawColor(color_cod_lighter_black)
+                surface.DrawRect(0, 0, w, h)
+                draw.SimpleText(ModifierTitle, MapVote.iconFont(25), SubChoiceTextMargin * 0.5, ModifierHeaderHeight - h * 0.03, color_white, TEXT_ALIGN_LEFT, TEXT_ALIGN_BOTTOM)
+            end
+
+            local SubChoiceGrid = vgui.Create("SGrid", ModifierHeader)
+            SubChoiceGrid:SetY(ModifierHeaderHeight + HeaderMargin)
+            SubChoiceGrid:SetWide(ModifierHeader:GetWide())
+            --SubChoiceGrid:SetOverallAlignment(SGRID_ALIGN_LEFT)
+            function SubChoiceGrid.Paint()
+            end
+
+            for SubChoiceTitle, _ in pairs(SubChoices) do
+                local SubChoiceRect = vgui.Create("DPanel", SubChoiceGrid)
+                local SpacerPanel = vgui.Create("DPanel", SubChoiceGrid)
+                surface.SetFont(MapVote.iconFont(ModifierFontSize))
+                local MainTextW, _ = surface.GetTextSize(SubChoiceTitle .. " - ")
+                local CountTextW, _ = surface.GetTextSize("00")
+                SubChoiceRect:SetWide(MainTextW + CountTextW + SubChoiceTextMargin + VoterTextMargin)
+                SpacerPanel:SetWide(SubChoiceSpacerPanelSize)
+                function SpacerPanel.Paint()
+                end
+
+                SubChoiceRect.SubChoiceTitle = SubChoiceTitle
+                function SubChoiceRect.Paint(self, w, h)
+                    local _, HighestSubChoiceVoteCount = nil, -1
+                    for SubChoiceName, _ in pairs(SubChoices) do
+                        local VoteCount = GetGlobal3("MapVote_Modifier_" .. ModifierTitle .. "_" .. SubChoiceName, 0)
+                        if VoteCount == 0 then continue end
+                        if VoteCount > HighestSubChoiceVoteCount then --
+                            HighestSubChoice, HighestSubChoiceVoteCount = SubChoiceName, VoteCount
+                        end
+                    end
+
+                    surface.SetDrawColor(color_cod_black)
+                    surface.DrawRect(0, 0, w, h)
+                    local title = self.SubChoiceTitle
+                    local VoteCount = GetGlobal3("MapVote_Modifier_" .. ModifierTitle .. "_" .. SubChoiceTitle, 0)
+                    draw.SimpleText(title .. " - ", MapVote.iconFont(ModifierFontSize), SubChoiceTextMargin, h * 0.5, color_white, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+                    local col = ((MapVote.TrackingTables.MyModifierVotes[ModifierTitle] and MapVote.TrackingTables.MyModifierVotes[ModifierTitle] == SubChoiceTitle and ((VoteCount == HighestSubChoiceVoteCount and color_yellower) or color_yellow)) or (VoteCount == HighestSubChoiceVoteCount and color_green)) or color_white
+                    draw.SimpleText(VoteCount, MapVote.iconFont(ModifierFontSize), SubChoiceTextMargin + MainTextW, h * 0.5, col, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+                end
+
+                function SubChoiceRect.OnMousePressed(self, keyCode)
+                    if keyCode ~= MOUSE_LEFT then return end
+                    VoteForModifier(ModifierTitle, self.SubChoiceTitle)
+                end
+
+                --ModifierHeader.SubChoicePanels[#ModifierHeader.SubChoicePanels + 1] = SubChoiceRect
+                SubChoiceGrid:AddItem(SubChoiceRect)
+                SubChoiceGrid:AddItem(SpacerPanel)
+                ModifierHeader:SetTall(ModifierHeaderHeight + SubChoiceGrid:GetTall() + HeaderMargin + SubChoiceMargin)
+            end
+        end
+    end
+
     local IconSize = ScrH() * 0.15
     local RowGap = ScrH() * 0.005
     local HeaderSize = ScrH() * 0.05
     function MapVote.OpenMenu(EndTime)
         ReadFavorites()
-        EndTime = EndTime or GetGlobal3("")
+        EndTime = EndTime or GetGlobal3("MapVote_VoteDate", 0)
         MapVote.EndTime = EndTime -- is this necessary?
         if IsValid(MapVote.Panel) then
             MapVote.Panel.RemovingFromLUA = true
@@ -1076,92 +1181,8 @@ elseif CLIENT then
             surface.DrawOutlinedRect(0, 0, w, h, ModifierOutlineWidth)
         end
 
-        --local ModifierHeaders = {}
-        local SubChoiceSpacerPanelSize = ScrW() * 0.005
-        --local ModifierTitleTextMargin = ScrW() * 0.01
-        local VoterTextMargin = ScrW() * 0.006
-        local SubChoiceTextMargin = ScrW() * 0.005
-        local ModifierFontSize = 18
-        local HeaderMargin = ScrH() * 0.005
-        for _, tbl in ipairs(Modifiers) do
-            local ModifierTitle = tbl["Title"] or "N/A"
-            local SubChoices = tbl["SubChoices"]
-            local ModifierHeader = vgui.Create("DPanel", ModifierPanel)
-            ModifierHeader:DockMargin(0, 0, 0, ModifierPanelDockMarginVert)
-            ModifierHeader:Dock(TOP)
-            ModifierHeader:SetWide(ModifierPanel:GetWide() - ModifierPanelDockMarginHoriz)
-            local TotalSubChoiceTextSize = 0
-            surface.SetFont(MapVote.iconFont(ModifierFontSize))
-            for SubChoice, _ in ipairs(SubChoices) do
-                local TextW, _ = surface.GetTextSize(SubChoice)
-                TotalSubChoiceTextSize = TotalSubChoiceTextSize + TextW
-            end
-
-            local SubChoiceMargin = ScrH() * 0.005
-            --local RowCount = CalculateRowCount(TotalSubChoiceTextSize + SubChoiceRowGap + SubChoiceSpacerPanelSize, ModifierHeader:GetWide(), #SubChoices)
-            --local SubChoiceHeight = SixtyFour * 0.5
-            --local SubChoiceGridHeight = RowCount * SubChoiceHeight + (RowCount - 1) * SubChoiceRowGap + SubChoiceRowGap
-            --ModifierHeader:SetTall(SixtyFour + SubChoiceGridHeight + HeaderMargin)
-            --ModifierHeader.SubChoicePanels = {}
-            local ModifierHeaderHeight = SixtyFour * 0.5
-            function ModifierHeader.Paint(_, w, h)
-                surface.SetDrawColor(color_black)
-                surface.DrawRect(0, 0, w, ModifierHeaderHeight)
-                surface.SetDrawColor(color_cod_lighter_black)
-                surface.DrawRect(0, 0, w, h)
-                draw.SimpleText(ModifierTitle, MapVote.iconFont(25), SubChoiceTextMargin * 0.5, ModifierHeaderHeight - h * 0.03, color_white, TEXT_ALIGN_LEFT, TEXT_ALIGN_BOTTOM)
-            end
-
-            local SubChoiceGrid = vgui.Create("SGrid", ModifierHeader)
-            SubChoiceGrid:SetY(ModifierHeaderHeight + HeaderMargin)
-            SubChoiceGrid:SetWide(ModifierHeader:GetWide())
-            --SubChoiceGrid:SetOverallAlignment(SGRID_ALIGN_LEFT)
-            function SubChoiceGrid.Paint()
-            end
-
-            for SubChoiceTitle, _ in pairs(SubChoices) do
-                local SubChoiceRect = vgui.Create("DPanel", SubChoiceGrid)
-                local SpacerPanel = vgui.Create("DPanel", SubChoiceGrid)
-                surface.SetFont(MapVote.iconFont(ModifierFontSize))
-                local MainTextW, _ = surface.GetTextSize(SubChoiceTitle .. " - ")
-                local CountTextW, _ = surface.GetTextSize("00")
-                SubChoiceRect:SetWide(MainTextW + CountTextW + SubChoiceTextMargin + VoterTextMargin)
-                SpacerPanel:SetWide(SubChoiceSpacerPanelSize)
-                function SpacerPanel.Paint()
-                end
-
-                SubChoiceRect.SubChoiceTitle = SubChoiceTitle
-                function SubChoiceRect.Paint(self, w, h)
-                    local HighestSubChoice, HighestSubChoiceVoteCount = nil, -1
-                    for SubChoiceName, _ in pairs(SubChoices) do
-                        local VoteCount = GetGlobal3("MapVote_Modifier_" .. ModifierTitle .. "_" .. SubChoiceName, 0)
-                        if VoteCount == 0 then continue end
-                        if VoteCount > HighestSubChoiceVoteCount then --
-                            HighestSubChoice, HighestSubChoiceVoteCount = SubChoiceName, VoteCount
-                        end
-                    end
-
-                    surface.SetDrawColor(color_cod_black)
-                    surface.DrawRect(0, 0, w, h)
-                    local title = self.SubChoiceTitle
-                    local VoteCount = GetGlobal3("MapVote_Modifier_" .. ModifierTitle .. "_" .. SubChoiceTitle, 0)
-                    draw.SimpleText(title .. " - ", MapVote.iconFont(ModifierFontSize), SubChoiceTextMargin, h * 0.5, color_white, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
-                    local col = ((MapVote.TrackingTables.MyModifierVotes[ModifierTitle] and MapVote.TrackingTables.MyModifierVotes[ModifierTitle] == SubChoiceTitle and ((VoteCount == HighestSubChoiceVoteCount and color_yellower) or color_yellow)) or (VoteCount == HighestSubChoiceVoteCount and color_green)) or color_white
-                    draw.SimpleText(VoteCount, MapVote.iconFont(ModifierFontSize), SubChoiceTextMargin + MainTextW, h * 0.5, col, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
-                end
-
-                function SubChoiceRect.OnMousePressed(self, keyCode)
-                    if keyCode ~= MOUSE_LEFT then return end
-                    VoteForModifier(ModifierTitle, self.SubChoiceTitle)
-                end
-
-                --ModifierHeader.SubChoicePanels[#ModifierHeader.SubChoicePanels + 1] = SubChoiceRect
-                SubChoiceGrid:AddItem(SubChoiceRect)
-                SubChoiceGrid:AddItem(SpacerPanel)
-                ModifierHeader:SetTall(ModifierHeaderHeight + SubChoiceGrid:GetTall() + HeaderMargin + SubChoiceMargin)
-            end
-        end
-
+        MapVote.ModifierPanelParent = ModifierPanel
+        MapVote.CreateModifierPanels()
         local TopHeader = vgui.Create("DPanel", MapVotePanel)
         TopHeader:Dock(TOP)
         TopHeader:SetTall(HeaderSize)
@@ -1412,7 +1433,7 @@ elseif CLIENT then
         end
 
         MapVote.BottomHeader = BottomHeader
-        MapVote.MakeCheckBoxes(BottomHeader, math.ceil(player.GetCount() * GetGlobal3("MapVote_VoteCancelRatio", 0.75)))
+        MapVote.MakeCheckBoxes(BottomHeader, math.ceil(#player.GetHumans() * GetGlobal3("MapVote_VoteCancelRatio", 0.75)))
         function ScreenPanel.OnKeyCodePressed(self, keyCode)
             if keyCode == KEY_SPACE then --
                 MapVote.VoteToCancel()
@@ -1568,8 +1589,8 @@ if SERVER then
     }
 
     local function CheckIfRTVFulfilled()
-        local RTVFulfilled = table.Count(RTV.TrackingTables.RTVVoters) >= math.ceil(#player.GetAll() * RTV.Ratio)
-        print(table.Count(RTV.TrackingTables.RTVVoters), math.ceil(#player.GetAll() * RTV.Ratio))
+        local RTVFulfilled = table.Count(RTV.TrackingTables.RTVVoters) >= math.ceil(#player.GetHumans() * RTV.Ratio)
+        print(table.Count(RTV.TrackingTables.RTVVoters), math.ceil(#player.GetHumans() * RTV.Ratio))
         return RTVFulfilled
     end
 

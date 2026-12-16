@@ -640,6 +640,8 @@ elseif CLIENT then
             system.FlashWindow()
         end
 
+        if MapVote.StartSound ~= "" then --
+            surface.PlaySound(MapVote.StartSound) end
         hook.Run("MapVote_VoteStarted")
     end
 
@@ -1480,6 +1482,13 @@ elseif CLIENT then
     --[[---------------------------------------------------
     Convars 
 -----------------------------------------------------]]
+    CreateConVar("rv_mapvote_start_sound", " npc/crow/alert1.wav", FCVAR_ARCHIVE, "Sound to play when a mapvote starts. Set to \"\" to turn off.")
+    MapVote.StartSound = GetConVar("rv_mapvote_start_sound"):GetString()
+    cvars.AddChangeCallback("rv_mapvote_start_sound", function(_, _, new)
+        MapVote.StartSound = new
+        return
+    end, "rv_mapvote_start_sound")
+
     CreateConVar("rv_mapvote_should_flash_icon", "1", FCVAR_ARCHIVE, "Whether or not to flash the GMod icon when a mapvote starts.")
     MapVote.ShouldFlashIcon = GetConVar("rv_mapvote_should_flash_icon"):GetBool()
     cvars.AddChangeCallback("rv_mapvote_should_flash_icon", function(_, _, new)

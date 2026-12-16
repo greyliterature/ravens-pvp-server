@@ -1541,7 +1541,6 @@ elseif CLIENT then
     --[[---------------------------------------------------
     HUD stuff
 -----------------------------------------------------]]
-    local OBVIOUSLY_A_FALLBACK_VALUE = -9999
     hook.Add("HUDPaint", "MapVoteBindReminder", function()
         if MapVote.MenuOpened == true then return end
         local VoteDate = GetGlobal3("MapVote_VoteDate", OBVIOUSLY_A_FALLBACK_VALUE)
@@ -1555,6 +1554,7 @@ elseif CLIENT then
     end)
 
     hook.Add("PlayerButtonDown", "OpenMapVoteMenu", function(_, button)
+        if not IsFirstTimePredicted() then return end
         if GetGlobal3("MapVote_VoteDate", 0) < CurTime() then return end
         if button ~= MenuKeybindCode then return end
         MapVote.OpenMenu(EndDate)

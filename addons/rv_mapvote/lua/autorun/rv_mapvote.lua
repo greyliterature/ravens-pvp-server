@@ -1639,7 +1639,7 @@ if SERVER then
         end
 
         RTV.TrackingTables.RTVVoters[ply] = true
-        ChatPrintColor({"COLOR_CSGO_WHITE", ply:Nick() .. " has voted to change the map ", "COLOR_CSGO_WHITE", "(", "COLOR_CSGO_GREEN", table.Count(RTV.TrackingTables.RTVVoters), "COLOR_CSGO_WHITE", " / ", "COLOR_CSGO_GREEN", math.ceil(#player.GetAll() * RTV.Ratio), "COLOR_CSGO_WHITE", ")"})
+        timer.Simple(0, function() ChatPrintColor({"COLOR_CSGO_WHITE", ply:Nick() .. " has voted to change the map ", "COLOR_CSGO_WHITE", "(", "COLOR_CSGO_GREEN", table.Count(RTV.TrackingTables.RTVVoters), "COLOR_CSGO_WHITE", " / ", "COLOR_CSGO_GREEN", math.ceil(#player.GetAll() * RTV.Ratio), "COLOR_CSGO_WHITE", ")"}) end)
         local ShouldStartMapVote = CheckIfRTVFulfilled()
         if ShouldStartMapVote then
             MapVote.StartVote()

@@ -210,8 +210,7 @@ if SERVER then
         print("MapVote: Made AutoRTVTimer, time: " .. NiceTime)
     end
 
-    if MapVote.AutoRTVTime then
-        print("yea")
+    if MapVote.AutoRTVTime then --
         MapVote.SetAutoRTVTimer()
     end
 
@@ -278,7 +277,6 @@ if SERVER then
             if score < HighestScore then break end
             WinningSubChoices[#WinningSubChoices + 1] = subchoice
         end
-
         return WinningSubChoices
     end
 
@@ -498,6 +496,7 @@ if SERVER then
 
     hook.Add("PlayerDisconnected", "RemoveVoteOnDisconnect", function(ply)
         ply:VoteForMap(MapVote.TrackingTables.PlayerVotes[ply], true)
+        if #player.GetAll() == 0 then MapVote.Cancel() end
         return
     end)
 

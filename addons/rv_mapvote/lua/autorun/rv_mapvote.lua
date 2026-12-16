@@ -1605,7 +1605,7 @@ if SERVER then
         ChatPrintColor({"COLOR_CSGO_GREEN", "Un-RTVed."}, ply)
     end
 
-    hook.Add("PlayerDisconnected", "MapVote_CheckForRTVOnDisconnect", function(_)
+    hook.Add("PlayerDisconnected", "MapVote_CheckForRTVOnDisconnect", function(ply)
         timer.Simple(0.1, function()
             local ShouldStartMapVote = CheckIfRTVFulfilled()
             if ShouldStartMapVote then
@@ -1613,6 +1613,8 @@ if SERVER then
                 return
             end
         end)
+
+        RTV.TrackingTables.RTVVoters[ply] = nil
     end)
 
     local function VoteForRTV(ply)

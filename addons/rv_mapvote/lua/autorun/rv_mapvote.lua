@@ -138,6 +138,7 @@ if SERVER then
     end
 
     function MapVote.StartVote(time)
+        if #player.GetAll() == 0 then return end
         table.DestroyValues(RTV.TrackingTables)
         timer.Remove("MapVote_VoteChanging_GracePeriod")
         local ShouldDeferVote, err = hook.Run("MapVote_ShouldDeferVote")

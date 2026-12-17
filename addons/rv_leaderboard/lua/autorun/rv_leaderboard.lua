@@ -747,7 +747,9 @@ if CLIENT then
             weapon_ar2 = "AR2",
             weapon_shotgun = "Shotgun",
             weapon_crossbow = "Crossbow",
-            weapon_frag = "Grenade"
+            weapon_frag = "Grenade",
+            weapon_stunstick = "Stunstick",
+            weapon_fists = "Fists",
         }
 
         local _WeaponStats = {}

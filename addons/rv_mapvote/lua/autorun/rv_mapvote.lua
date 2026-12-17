@@ -495,6 +495,8 @@ if SERVER then
 
     hook.Add("PlayerDisconnected", "RemoveVoteOnDisconnect", function(ply)
         ply:VoteForMap(MapVote.TrackingTables.PlayerVotes[ply], true)
+        MapVote.TrackingTables.PlayerSkipVotes[ply] = nil
+        SetGlobal3("Int", "MapVote_NumberOfCancellers", table.Count(MapVote.TrackingTables.PlayerSkipVotes))
         if #player.GetAll() == 0 then MapVote.Cancel() end
         return
     end)
@@ -584,11 +586,10 @@ if SERVER then
         PlayerSkipVotesRateLimitTracking[ply] = CurTime()
         MapVote.TrackingTables.PlayerSkipVotes[ply] = (MapVote.TrackingTables.PlayerSkipVotes[ply] == nil and true) or nil -- toggle their cancel
         print("MapVote: " .. ply:Nick() .. ((MapVote.TrackingTables.PlayerSkipVotes[ply] == nil and " un") or " ") .. "voted to cancel the vote")
-        if table.Count(MapVote.TrackingTables.PlayerSkipVotes) > GetGlobal3("MapVote_VoteCancelRatio", 0.75) * #player.GetHumans() then --
+        SetGlobal3("Int", "MapVote_NumberOfCancellers", table.Count(MapVote.TrackingTables.PlayerSkipVotes))
+        if table.Count(MapVote.TrackingTables.PlayerSkipVotes) > VoteCancelRatio * #player.GetHumans() then --
             MapVote.CancelVote("Map vote finished because " .. table.Count(MapVote.TrackingTables.PlayerSkipVotes) .. " players voted to cancel")
         end
-
-        SetGlobal3("Int", "MapVote_NumberOfCancellers", (MapVote.TrackingTables.PlayerSkipVotes[ply] and 1) or 0)
     end)
 elseif CLIENT then
     --[[-------------------------------------------------------
@@ -841,7 +842,7 @@ elseif CLIENT then
     local TextMargin = ScrW() * 0.0105
     function MapVote.MakeCheckBoxes(parent, numcheckboxes)
         if not IsValid(parent) then return end
-        local NumPlayers = math.ceil((MapVote.PlayerCount or #player.GetHumans()) * GetGlobal3("MapVote_VoteCancelRatio", 0.75))
+        local NumPlayers = math.ceil((MapVote.PlayerCount or #player.GetHumans()) * GetGlobal3("MapVote_Config_VoteCancelRatio", 0.75))
         local CheckBoxesToMake = numcheckboxes or NumPlayers
         local CheckBoxSize = 32
         local CheckBoxSpacing = ScrW() * 0.0075

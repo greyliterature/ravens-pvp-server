@@ -1506,7 +1506,7 @@ elseif CLIENT then
     --[[---------------------------------------------------
     Convars 
 -----------------------------------------------------]]
-    CreateConVar("rv_mapvote_start_sound", " npc/crow/alert1.wav", FCVAR_ARCHIVE, "Sound to play when a mapvote starts. Set to \"\" to turn off.")
+    CreateConVar("rv_mapvote_start_sound", "npc/crow/alert1.wav", FCVAR_ARCHIVE, "Sound to play when a mapvote starts. Set to \"\" to turn off.")
     MapVote.StartSound = GetConVar("rv_mapvote_start_sound"):GetString()
     cvars.AddChangeCallback("rv_mapvote_start_sound", function(_, _, new)
         MapVote.StartSound = new

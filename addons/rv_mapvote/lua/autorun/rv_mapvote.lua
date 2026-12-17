@@ -74,7 +74,7 @@ if SERVER then
                 ["dm_resistance"] = true,
             }
         },
-        AutoRTVTime = 7620,
+        AutoRTVTime = 7200,
         UniversalRateLimit = 0.1,
         VoteCancelRatio = 0.75,
         TrackingTables = {

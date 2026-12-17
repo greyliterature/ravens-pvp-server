@@ -88,7 +88,12 @@ net.Receive("MapVote_request_map_wsid_response", function(_, _)
     steamworks.FileInfo(wsid, function(result)
         -- https://wiki.facepunch.com/gmod/steamworks.Download#example
         steamworks.Download(result.previewid, true, function(name)
-            print("got preview image for " .. name .. " " .. mapname .. " " .. wsid)
+            if not name then
+                print("Failed to get preview image for " .. (mapname or "N/A") .. ", " .. (wsid or "N/A")) -- neither of those should be invalid, but i'm not sure right now
+                return
+            end
+
+            print("Got preview image for " .. name .. " " .. mapname .. ", " .. wsid)
             local MapMaterial = AddonMaterial(name)
             for _, MapPanel in pairs(MapPanels) do
                 if not IsValid(MapPanel) then continue end

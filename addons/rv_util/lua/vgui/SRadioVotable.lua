@@ -4,11 +4,6 @@ local PANEL = {}
 local RNDX = include("autorun/rndx.lua")
 function PANEL:Init()
     self.Options = {}
-    self.VotePanel = vgui.Create("SGrid", self)
-    self.VotePanel.QueuedItems = {}
-    self.VotePanel:SetRowHeight(20)
-    --function self.VotePanel.Paint()
-    --end
 end
 
 local TwentyFive = ScrH() * 0.0234
@@ -17,18 +12,28 @@ function PANEL:Paint(w, h)
 end
 
 function PANEL:InvalidateLayout()
-    local Margin = self:GetWide() * 0.07
-    local VotePanel = self.VotePanel
-    VotePanel:SetWide(self:GetWide() - Margin)
-    VotePanel:SetTall(self:GetTall() - Margin)
-    VotePanel:SetRowHeight(VotePanel:GetTall())
-    VotePanel:SetOverallAlignment(SGRID_ALIGN_CENTER)
-    VotePanel:Center() -- is this the proper hook to do this? 
     print("RUNNED")
 end
 
 -- a callback on client is relatively useless, but the option is there
 function PANEL:AddOption(title, callback)
+    if not self.VotePanel then
+        local Margin = self:GetWide() * 0.07
+        local VotePanel = vgui.Create("SGrid", self)
+        VotePanel:SetWide(self:GetWide() - Margin)
+        VotePanel:SetTall(self:GetTall() - Margin)
+        VotePanel:SetRowHeight(VotePanel:GetTall())
+        VotePanel:SetOverallAlignment(SGRID_ALIGN_CENTER)
+        VotePanel.QueuedItems = {}
+        --self.VotePanel:SetRowHeight(20)
+        function VotePanel.Paint(_, w, h)
+            surface.SetDrawColor(ColorRand())
+            surface.DrawRect(0, 0, w, h)
+        end
+
+        self.VotePanel = VotePanel
+    end
+
     local VotePanel = self.VotePanel
     local OptionButton = vgui.Create("DPanel", self)
     self.Options[title] = {
@@ -36,15 +41,19 @@ function PANEL:AddOption(title, callback)
         callback
     }
 
-    local ItemWidth = VotePanel:GetWide() / 1
+    local Margin = self:GetWide() * 0.07
+    local VotePanelWidth = self:GetWide() - Margin
+    local ItemWidth = VotePanelWidth / 2
+    OptionButton:SetTall(40)
     OptionButton:SetWide(ItemWidth) -- the grid is not sized currently when :AddOption() is called, we have to queue this somehow (we as in do it later)
     function OptionButton.Paint(_, w, h)
         surface.SetDrawColor(ColorRand())
-        surface.DrawRect(0, 0, w, h)
+        --surface.DrawRect(0, 0, w, h)
         draw.SimpleText(title, "ChatFont", w * 0.5, h * 0.5, color_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
     end
 
     VotePanel:AddItem(OptionButton)
+    VotePanel:Center()
 end
 
 function PANEL:OptionSelected(option)

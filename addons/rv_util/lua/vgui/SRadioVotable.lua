@@ -6,6 +6,7 @@ local RNDX = include("autorun/rndx.lua")
 local LastRadioVotable = nil
 local CurrentVoteKeys = {}
 local function SRadioVotableTrackInput(_, button)
+    if not IsFirstTimePredicted() then return end
     if not input.IsKeyDown(KEY_LALT) then
         -- everything is a combination of KEY_LALT + KEY_x
         -- this will cause issues later when implementing overflow, so check this comment later
@@ -15,7 +16,7 @@ local function SRadioVotableTrackInput(_, button)
     local OptionCallback = CurrentVoteKeys[button]
     if OptionCallback then --
         OptionCallback()
-        --print("pressed " .. button)
+        return -- this should really return in bindpress!
     end
 end
 
@@ -85,11 +86,12 @@ function PANEL:PerformLayout(w, h)
 end
 
 -- a callback on client is relatively useless, but the option is there
+local color_zmod_grey = Color(58, 58, 58)
+local color_zmod_selected = Color(83, 83, 83)
 function PANEL:AddOption(title, callback)
     local VotePanel = self.VotePanel
     local OptionButton = vgui.Create("DPanel", VotePanel)
     callback = callback or function()
-        print("yooo")
         self:SelectOption(title)
         return
     end
@@ -97,7 +99,6 @@ function PANEL:AddOption(title, callback)
     self.Options[title] = OptionButton
     local OptionButtonKey = KEY_1 + table.Count(CurrentVoteKeys) -- key_1, key_2, ... key_m
     CurrentVoteKeys[OptionButtonKey] = callback
-    PrintTable(CurrentVoteKeys)
     if OptionButtonKey > KEY_9 then
         error("You should really stop adding options, or implement using CTRL for overflow!!")
         return
@@ -106,7 +107,9 @@ function PANEL:AddOption(title, callback)
     function OptionButton.Paint(_, w, h)
         surface.SetDrawColor(color_black)
         --surface.DrawRect(0, 0, w, h)
-        RNDX.Draw(TwentyFive * 0.75, 0, 0, w, h, color_white)
+        --print(selfself._IsSelected)
+        RNDX.Draw(TwentyFive * 0.75, 0, 0, w, h, (self.SelectedButton == OptionButton and color_zmod_selected) or color_zmod_grey)
+        RNDX.DrawOutlined(TwentyFive * 0.75, 0, 0, w, h, color_white, 1)
         draw.SimpleText(title, "ChatFont", w * 0.5, h * 0.5, color_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
     end
 
@@ -121,17 +124,19 @@ function PANEL:AddOption(title, callback)
     VotePanel:Center()
 end
 
-function PANEL:SelectOption(option)
-    print("Option selected: " .. option)
-    self:OptionSelected(option)
+function PANEL:SelectOption(title)
+    print("Option selected: " .. title)
+    local OptionButton = self.Options[title]
+    self.SelectedButton = OptionButton -- for highlighting in .paint
+    self:OptionSelected(title)
 end
 
-function PANEL:OptionSelected(option)
+function PANEL:OptionSelected(title)
     -- a hook
 end
 
 vgui.Register("SRadioVotable", PANEL, "DPanel")
-SRadioVotableTest = vgui.Create("SRadioVotable")
+local SRadioVotableTest = vgui.Create("SRadioVotable")
 SRadioVotableTest:SetSize(ScrW() * 0.26, ScrH() * 0.10)
 SRadioVotableTest:SetY(ScrH() * 0.01)
 SRadioVotableTest:CenterHorizontal()

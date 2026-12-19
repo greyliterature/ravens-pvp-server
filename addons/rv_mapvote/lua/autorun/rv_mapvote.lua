@@ -587,7 +587,7 @@ if SERVER then
         MapVote.TrackingTables.PlayerSkipVotes[ply] = (MapVote.TrackingTables.PlayerSkipVotes[ply] == nil and true) or nil -- toggle their cancel
         print("MapVote: " .. ply:Nick() .. ((MapVote.TrackingTables.PlayerSkipVotes[ply] == nil and " un") or " ") .. "voted to cancel the vote")
         SetGlobal3("Int", "MapVote_NumberOfCancellers", table.Count(MapVote.TrackingTables.PlayerSkipVotes))
-        if table.Count(MapVote.TrackingTables.PlayerSkipVotes) > VoteCancelRatio * #player.GetHumans() then --
+        if table.Count(MapVote.TrackingTables.PlayerSkipVotes) > MapVote.VoteCancelRatio * #player.GetHumans() then --
             MapVote.CancelVote("Map vote finished because " .. table.Count(MapVote.TrackingTables.PlayerSkipVotes) .. " players voted to cancel")
         end
     end)

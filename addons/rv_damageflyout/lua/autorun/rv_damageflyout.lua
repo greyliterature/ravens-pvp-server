@@ -278,6 +278,7 @@ elseif SERVER then
     util.AddNetworkString("rv_damageflyout")
     hook.Add("ScalePlayerDamage", "rv_damageflyout", function(ply, _, dmginfo)
         local Attacker = dmginfo:GetAttacker()
+        if not Attacker:IsPlayer() then return end
         local weap = dmginfo:GetWeapon()
         local weapclass = nil
         if IsValid(weap) then

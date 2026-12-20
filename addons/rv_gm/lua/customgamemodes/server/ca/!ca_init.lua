@@ -98,7 +98,13 @@ AddGamemodeHook("PlayerDeath", "TrackRoundDeath", function(victim, inflictor, at
         return
     end
 
-    if not attacker:IsPlayer() then return end
+    if not IsValid(attacker) then
+        print("Attacker invalid, respawning victim")
+        FSpectate.forceUnspectate(attacker)
+        rv_gm.DelayedRespawn(attacker)
+        return
+    end
+
     if attacker:Team() ~= TEAM_RED and attacker:Team() ~= TEAM_BLUE then return end
     if victim:Team() ~= TEAM_RED and victim:Team() ~= TEAM_BLUE then return end
     local OtherTeam = (victim:Team() == TEAM_RED and TEAM_BLUE) or TEAM_RED

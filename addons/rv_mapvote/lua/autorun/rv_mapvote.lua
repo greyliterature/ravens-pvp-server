@@ -72,6 +72,7 @@ if SERVER then
                 ["gm_flatgrass"] = true,
                 ["dm_overwatch"] = true,
                 ["dm_resistance"] = true,
+                ["dm_runoff"] = true,
             }
         },
         AutoRTVTime = 7200,

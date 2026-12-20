@@ -664,11 +664,19 @@ end
 AddGamemodeHook("GravGunPickupAllowed", "DollFlagPickup", function(ply, ent)
     if not ent.IsDollFlag then return end
     local CanPickupDollFlag = hook.Run("rv_gm.CanPickupDollFlag", ply, ent)
+    if IsValid(ent.LastPickedUpPly) and ent.LastPickedUpPly:Team() == ply:Team() then --
+        return false
+    end
+
     if CanPickupDollFlag == false then return CanPickupDollFlag end
 end)
 
 AddGamemodeHook("AllowPlayerPickup", "DollFlagPickup", function(ply, ent)
     local CanPickupDollFlag = hook.Run("rv_gm.CanPickupDollFlag", ply, ent)
+    if IsValid(ent.LastPickedUpPly) and ent.LastPickedUpPly:Team() == ply:Team() then --
+        return false
+    end
+
     if CanPickupDollFlag == false then return CanPickupDollFlag end
 end)
 

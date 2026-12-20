@@ -60,7 +60,6 @@ local function rv_drawoutlines()
 	end
 
 	for candidate, v in SortedPairsByValue(OutlineCandidates, true) do
-		if not IsValid(candidate) then continue end
 		ShouldDraw = PlayersDrawn < rv_outlinesmaxplayersint
 		local IsInSameTeam = candidate:Team() == LocalPlayer():Team()
 		if PlayerOutlineTeamFlip == true then --

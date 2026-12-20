@@ -93,15 +93,29 @@ local LastManStandingVoicelines = {
     "vo/ravenholm/shotgun_advice.wav",
 }
 
+AddGamemodeHook("AcceptInput", "AttributeMapInputCallers", function(ent, input, activator, value)
+    if activator:IsPlayer() then
+        --print(activator:Nick() .. " called the " .. ent:GetClass())
+        ent.LastCaller = activator
+        return
+    end
+end)
+
 AddGamemodeHook("PlayerDeath", "TrackRoundDeath", function(victim, inflictor, attacker)
     if rv_gm.MatchInProgress ~= true then --
         return
     end
 
+    attacker = attacker.LastCaller or attacker
     if not IsValid(attacker) then
         print("Attacker invalid, respawning victim")
         FSpectate.forceUnspectate(attacker)
         rv_gm.DelayedRespawn(attacker)
+        return
+    end
+
+    if not attacker:IsPlayer() then
+        print(attacker, " was not a player, returning")
         return
     end
 
@@ -186,8 +200,8 @@ end)
 AddGamemodeHook("rv_gm.MatchEnded", "MatchEnded", function(WinnerIndex, loserstbl)
     ColoredChatPrint({team.GetColor(WinnerIndex), team.GetName(WinnerIndex), " wins " .. team.GetScore(WinnerIndex) .. " - " .. team.GetScore(next(loserstbl))})
     SetGamemode("FFA")
-    if mapvote then
-        mapvote.StartMapVote()
+    if MapVote then
+        MapVote.Start()
     else
         ErrorNoHaltWithStack("NO MAPVOTE")
     end

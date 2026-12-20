@@ -14,8 +14,10 @@ net.Receive("ReadyUp", function()
     return
 end)
 
+rv_gm.ClearCustomNames()
 RunConsoleCommand("blacklistclass", "weapon_frag")
 include("autorun/server/rv_motd.lua")
 --include("autorun/damagelogic.lua")
 include("autorun/server/rv_duels.lua")
 PrintMessage(HUD_PRINTTALK, "(server) set gamemode to ffa")
+RemoveLastGamemodesEntities()

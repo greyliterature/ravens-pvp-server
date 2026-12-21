@@ -211,6 +211,7 @@ if SERVER then
     end)
     --]]
     hook.Add("RewardPlayer", "RewardPlayer", function(ply, victim)
+        if not ply:IsPlayer() then return end
         local ShouldRewardPlayer = hook.Run("ShouldRewardPlayer", ply)
         if ShouldRewardPlayer == false then return end
         hook.Run("AwardPlayerHealth", ply, victim)

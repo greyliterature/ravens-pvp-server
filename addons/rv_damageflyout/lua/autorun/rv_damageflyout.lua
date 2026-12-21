@@ -214,7 +214,6 @@ if CLIENT then
 
     local HandicapDamageRatio = 1
     local HandicapDamageRatioConVar = GetConVar("rv_handicap")
-    HandicapDamageRatio = tonumber(HandicapDamageRatioConVar:GetFloat() * 0.01) or 1
     --[[
     -- somehow, this callback does not fire (what?)
     cvars.AddChangeCallback("rv_handicap", function(convar, _, new)
@@ -231,6 +230,10 @@ if CLIENT then
     hook.Add("ScalePlayerDamage", "rv_damageflyout", function(ply, hitgroup, dmginfo)
         if not IsFirstTimePredicted() then return end
         if ConVars["rv_damageflyouts_enabled"][2] ~= "1" then return end
+        if not HandicapDamageRatioConVar then --
+            HandicapDamageRatioConVar = GetConVar("rv_handicap")
+        end
+
         HandicapDamageRatio = tonumber(HandicapDamageRatioConVar:GetFloat() * 0.01) or 1 -- because for some reason the callback won't fire, we have to do check it every single time
         local Attacker = dmginfo:GetAttacker()
         local localply = LocalPlayer()

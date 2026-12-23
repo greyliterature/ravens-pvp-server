@@ -31,17 +31,23 @@ local color_pfRed = Color(170, 10, 0)
 local color_pfDarkRed = Color(90, 10, 0)
 ---- icons
 local LockIcon = Material("icon16/lock_delete.png")
+local AttackIcon = Material("icon16/map.png")
 local LockSize = ScrW() * 0.01
 AddGamemodeHook("HUDPaint", "ShowHardpoint", function()
     -- show hardpoints
     for _, hardpoint in ipairs(rv_gm.GetAllTriggerParents()) do
         if not IsValid(hardpoint) then continue end
+        local pos = hardpoint:GetPos()
+        local data = pos:ToScreen()
         if CurTime() < GetGlobal3("HardPointUnlockDate", 0) then
-            local data = hardpoint:GetPos():ToScreen()
             surface.SetMaterial(LockIcon)
             surface.SetDrawColor(color_white)
             surface.DrawTexturedRect(data.x, data.y, LockSize, LockSize)
         else
+            data = (pos + Vector(0, 0, 300)):ToScreen()
+            surface.SetMaterial(AttackIcon)
+            surface.SetDrawColor(color_white)
+            surface.DrawTexturedRect(data.x, data.y, LockSize * 2, LockSize * 2)
         end
     end
 
